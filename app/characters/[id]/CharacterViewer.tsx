@@ -85,7 +85,7 @@ export default function CharacterViewer({
       .gold-btn:hover {
         background: linear-gradient(135deg, #c9a35a 0%, #a07830 50%, #c9a35a 100%);
         box-shadow: 0 0 25px rgba(201,163,90,0.4), 0 4px 15px rgba(0,0,0,0.4);
-        transform: translateY(-1px);
+        transform: translateY(-1p/api/:ruleset_id/character/:id/submit x);
       }
       .ghost-btn {
         transition: all 0.3s;
