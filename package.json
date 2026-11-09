@@ -10,6 +10,10 @@
     "test-accessibility": "jest"
   },
   "dependencies": {
+    "@grafloria/element": "^0.8.2",
+    "@grafloria/engine": "^0.6.4",
+    "@grafloria/react": "^0.14.0",
+    "@grafloria/renderer": "^0.7.5",
     "@heroui/button": "^2.2.32",
     "@heroui/navbar": "^2.2.29",
     "@material-tailwind/react": "^2.1.10",
