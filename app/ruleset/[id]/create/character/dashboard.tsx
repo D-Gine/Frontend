@@ -69,6 +69,23 @@ export async function fetchDashboard(id: string): Promise<Dashboard> {
   return { grafloria: body.grafloria ?? {}, blocks: body.blocks ?? [], theme: body.theme ?? {} };
 }
 
+// block component
+function renderBlock (block : Block) {
+    return (
+        <div style={{ height: "100%", backgroundColor:"#c9c9c923", borderRadius:"8px", border:"2px solid #260000c0", alignContent:"center", textAlign:"center"}} >
+            <div className="blockLogo" style={{ position:"absolute", top:"20%", left:"49%" }}>
+                {block.logo}
+            </div>
+            <div className="blockTitle" style={{ fontStyle:"", fontFamily:"", fontWeight:"800", color:"#2b1000eb"}}>
+                {block.name}
+            </div>
+            <div className="blockDescription" style={{ fontFamily:"cursive", color:"#2b1000eb" }}>
+                {block.description}
+            </div>
+        </div>
+    );
+}
+
 /* ---------- Grafloria rendering sheet ---------- */
 
 const GrafloriaDashboard = dynamic(
@@ -79,8 +96,9 @@ const GrafloriaDashboard = dynamic(
 const BlockRenderContext = createContext<(block: Block) => React.ReactNode>(() => null);
 
 function BlockWidget({ data }: WidgetProps<Block>) {
-  const renderBlock = useContext(BlockRenderContext);
-  return <div style={{ height: "100%", overflow: "auto" }}>{renderBlock(data)}</div>;
+//   const renderBlock = useContext(BlockRenderContext);
+//   return <div style={{ height: "100%", overflow: "auto" }}>{renderBlock(data)}</div>;
+  return renderBlock(data);
 }
 
 // kind "block" -> React component 
