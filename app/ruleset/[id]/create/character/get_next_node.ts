@@ -1,13 +1,7 @@
 import { Dispatch } from "react";
 import { API_URL } from "@/constants/api_url";
-import { node, nodeList, adaptNode } from "./node_type";
+import { nodeList, adaptNode, getNodeValue } from "./node_type";
 
-
-function getNodeValue(n: node) {
-  const types = n.component_types ?? [];
-  if (types.length === 1) return n.comp[types[0].name];
-  return n.comp;
-}
 
 function buildTree(ids: string[], nodeKey: string) {
   let tree: any = undefined;
@@ -26,7 +20,7 @@ export async function getNextNode(
   setCurrentNode: Dispatch<string | undefined>,
   setCurrentPath: Dispatch<string[]>,
   nodeKey: string = "node_id",
-) {
+): Promise<boolean> {
   const currentIndex = currentPath.indexOf(currentNode);
   const pathUntilCurrent = currentPath.slice(0, currentIndex + 1);
 
@@ -48,7 +42,7 @@ export async function getNextNode(
     if (!resp.ok) {
       console.error("next_node", resp.status, resp.url, (await resp.text()).slice(0, 300));
       alert(`failed to fetch next node (${resp.status})`);
-      return;
+      return false;
     }
 
   const res = await resp.json();
@@ -58,7 +52,7 @@ export async function getNextNode(
       ...nodes,
       [currentNode]: { ...nodes[currentNode], last: true },
     });
-    return;
+    return false;
   }
   const { id: nextId, node: nextNode } = adapted;
     const kept: nodeList = {};
@@ -66,13 +60,14 @@ export async function getNextNode(
 
     setNodes({
       ...kept,
-      [currentNode]: { ...nodes[currentNode], next: nextId },
+      [currentNode]: { ...nodes[currentNode], next: nextId, last: false },
       [nextId]: nextNode,
     });
     setCurrentPath([...pathUntilCurrent, nextId]);
     setCurrentNode(nextId);
+    return true;
   } catch (e) {
     alert("Network error");
-    return;
+    return false;
   }
 }
