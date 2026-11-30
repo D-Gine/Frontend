@@ -7,7 +7,7 @@ export function D20() {
   const [value, setValue] = useState<number | null>(null);
   const [spin, setSpin] = useState(0);
   const [rolling, setRolling] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
