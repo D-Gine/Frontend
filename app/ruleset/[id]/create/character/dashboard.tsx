@@ -1,5 +1,5 @@
 "use client";
-import React, { createContext, useContext, useMemo } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
 import type { WidgetProps } from "@grafloria/react";
 
@@ -115,9 +115,30 @@ function DashboardBoard({
     [grafloria],
   );
 
+  const boardHeight = useMemo(() => {
+    const { rowHeight, gap, sizing } = options as { rowHeight: number; gap: number; sizing: string };
+    if (sizing !== "grow") return undefined;
+    const rows = Math.max(0, ...widgets.map((w) => ((w as { y?: number }).y ?? 0) + w.rows));
+    return rows > 0 ? rows * (rowHeight + gap) + gap : undefined;
+  }, [options, widgets]);
+
+  const boardRef = useRef<HTMLDivElement>(null);
+  const isStatic = grafloria.static ?? true;
+  useEffect(() => {
+    const board = boardRef.current;
+    if (!board || !isStatic) return;
+    const letPageScroll = (e: WheelEvent) => e.stopPropagation();
+    board.addEventListener("wheel", letPageScroll, { capture: true });
+    return () => board.removeEventListener("wheel", letPageScroll, { capture: true });
+  }, [isStatic]);
+
   return (
     <BlockRenderContext.Provider value={render}>
-      <div className="gf-board">
+      <div
+        ref={boardRef}
+        className="gf-board"
+        style={boardHeight ? ({ "--sheet-board-h": `${boardHeight}px` } as React.CSSProperties) : undefined}
+      >
         <GrafloriaDashboard
           widgets={widgets as never}
           options={options as never}
