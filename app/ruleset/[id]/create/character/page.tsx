@@ -1,21 +1,22 @@
 "use client";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TypeComponents } from "@/components/TypedSetters/utils";
 import { ValueText } from "@/components/TypedShower/ValueText";
 import { node, nodeList, adaptNode } from "./node_type";
 import { submitCharacter } from "./submit";
 import { getNextNode } from "./get_next_node";
-import {
-  Block,
-  Dashboard,
-  fetchDashboard,
-  renderDashboard,
-  themeOverrides,
-} from "./dashboard";
+import { Block, Dashboard, fetchDashboard, themeOverrides } from "./dashboard";
 import "./sheet.css";
 
 const IMAGE_SRC = /^(https?:|\/|data:)/;
+
+// The steps after the class depend on the choices made, so their names are
+// only known once the previous step is validated. Until then, locked
+// placeholders are shown so the whole path looks like one sheet; the usual
+// flow (level, class, class step, base stats, hp) has this many steps.
+const EXPECTED_STEPS = 5;
+const PLACEHOLDER_PREFIX = "__next__";
 
 const cx = (...classes: (string | false | undefined)[]) => classes.filter(Boolean).join(" ");
 
@@ -44,8 +45,15 @@ function NodeValue({ n }: { n: node }) {
   return <>{fmt(n.comp)}</>;
 }
 
+function hasValue(v: unknown): boolean {
+  if (v === undefined || v === null || v === "") return false;
+  if (Array.isArray(v)) return v.some(hasValue);
+  if (typeof v === "object") return Object.values(v).some(hasValue);
+  return true;
+}
+
 function isFilled(n: node) {
-  return Object.values(n.comp).some((v) => v !== undefined && v !== "");
+  return hasValue(n.comp);
 }
 
 function Logo({ src }: { src: string }) {
@@ -140,7 +148,9 @@ function BlockCard({
           <ul className="sheet-rows">
             {loaded.map((nid) => (
               <li key={nid} className="sheet-row">
-                <span className="sheet-row-name">{nodes[nid].name}</span>
+                {block.nodes.length > 1 && (
+                  <span className="sheet-row-name">{nodes[nid].name}</span>
+                )}
                 <span className={cx("sheet-row-val", !isFilled(nodes[nid]) && "sheet-row-val--empty")}>
                   <NodeValue n={nodes[nid]} />
                 </span>
@@ -193,30 +203,27 @@ function NodeForm({
   );
 }
 
+// One modal per block, and one node per block.
 function BlockModal({
   block,
-  nodes,
-  currentNode,
-  setNodeComp,
+  nid,
+  n,
+  isCurrent,
+  onChange,
   onClose,
   onAdvance,
   advancing,
 }: {
   block: Block;
-  nodes: nodeList;
-  currentNode?: string;
-  setNodeComp: (nid: string, comp: node["comp"]) => void;
+  nid: string;
+  n: node;
+  isCurrent: boolean;
+  onChange: (comp: node["comp"]) => void;
   onClose: () => void;
   onAdvance: () => void;
   advancing: boolean;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
-  const unlockedIds = block.nodes.filter((nid) => nodes[nid]);
-  const hasTabs = unlockedIds.length > 1;
-
-  const [activeNid, setActiveNid] = useState<string | undefined>(() =>
-    currentNode && unlockedIds.includes(currentNode) ? currentNode : unlockedIds[0],
-  );
 
   useEffect(() => {
     dialogRef.current?.focus();
@@ -227,29 +234,6 @@ function BlockModal({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
-
-  useEffect(() => {
-    if (currentNode && block.nodes.includes(currentNode)) setActiveNid(currentNode);
-  }, [currentNode, block.nodes]);
-
-  const onTabKeys = (e: React.KeyboardEvent) => {
-    const index = activeNid ? unlockedIds.indexOf(activeNid) : -1;
-    const last = unlockedIds.length - 1;
-    const targets: Record<string, string | undefined> = {
-      ArrowRight: unlockedIds[index === last ? 0 : index + 1],
-      ArrowLeft: unlockedIds[index <= 0 ? last : index - 1],
-      Home: unlockedIds[0],
-      End: unlockedIds[last],
-    };
-    const next = targets[e.key];
-    if (!next) return;
-    e.preventDefault();
-    setActiveNid(next);
-    document.getElementById(`tab-${next}`)?.focus();
-  };
-
-  const n = activeNid ? nodes[activeNid] : undefined;
-  const isCurrent = !!activeNid && activeNid === currentNode;
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
@@ -273,57 +257,23 @@ function BlockModal({
           </button>
         </header>
 
-        {hasTabs && (
-          <div
-            className="sheet-tabstrip"
-            role="tablist"
-            aria-label={`${block.name} steps`}
-            onKeyDown={onTabKeys}
-          >
-            {unlockedIds.map((nid) => {
-              const selected = nid === activeNid;
-              return (
-                <button
-                  key={nid}
-                  id={`tab-${nid}`}
-                  role="tab"
-                  aria-selected={selected}
-                  aria-controls="sheet-tabpanel"
-                  tabIndex={selected ? 0 : -1}
-                  onClick={() => setActiveNid(nid)}
-                  className={cx("sheet-tab", selected && "sheet-tab--active")}
-                  title={nodes[nid].name}
-                >
-                  <span className="sheet-tab-label">{nodes[nid].name}</span>
-                  {nid === currentNode && (
-                    <>
-                      <span className="sheet-tab-dot" aria-hidden />
-                      <span className="sr-only">(current step)</span>
-                    </>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        <div
-          id="sheet-tabpanel"
-          className={cx("sheet-modal-body", hasTabs && "sheet-modal-body--tabbed")}
-          role={hasTabs ? "tabpanel" : undefined}
-          aria-labelledby={hasTabs && activeNid ? `tab-${activeNid}` : undefined}
-        >
-          {n && activeNid && (
-            <section key={activeNid}>
-              {!hasTabs && <h3 className="sheet-node-title">{n.name}</h3>}
-              <NodeForm nid={activeNid} n={n} onChange={(comp) => setNodeComp(activeNid, comp)} />
-              {isCurrent && (
-                <button className="btn sheet-advance" onClick={onAdvance} disabled={advancing}>
-                  {n.last ? "Forge Character" : "Validate"}
-                </button>
-              )}
-            </section>
-          )}
+        <div id="sheet-tabpanel" className="sheet-modal-body">
+          <section>
+            <NodeForm nid={nid} n={n} onChange={onChange} />
+            {isCurrent && !n.last ? (
+              <button
+                className="btn sheet-advance"
+                onClick={onAdvance}
+                disabled={advancing || !isFilled(n)}
+              >
+                Validate
+              </button>
+            ) : (
+              <button className="btn sheet-advance" onClick={onClose}>
+                {isCurrent ? "Done" : "Close"}
+              </button>
+            )}
+          </section>
         </div>
       </div>
     </div>
@@ -344,7 +294,8 @@ export default function CharacterCreation({
   const [currentPath, setCurrentPath] = useState<string[]>([]);
   const [openBlock, setOpenBlock] = useState<string | null>(null);
   const [advancing, setAdvancing] = useState(false);
-  const autoOpened = useRef(false);
+  const [characterName, setCharacterName] = useState("");
+  const nameRef = useRef<HTMLInputElement>(null);
 
   const { style: themeStyle, fontImport } = useMemo(
     () => themeOverrides(dashboard.theme),
@@ -394,46 +345,91 @@ export default function CharacterCreation({
     };
   }, [id]);
 
-  const blockOfNode = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const b of dashboard.blocks) for (const nid of b.nodes) map[nid] = b.id;
-    return map;
-  }, [dashboard.blocks]);
+  // One block per step of the path, in order. A step only exists (is
+  // unlocked) once the previous one is validated; a locked placeholder shows
+  // that more steps will follow.
+  const blocks = useMemo<Block[]>(() => {
+    const steps: Block[] = currentPath
+      .filter((nid) => nodes[nid])
+      .map((nid, i) => ({
+        id: nid,
+        logo: String(i + 1),
+        name: nodes[nid].name,
+        description: `Step ${i + 1}`,
+        nodes: [nid],
+      }));
+    if (steps.length === 0) return steps;
+    const last = currentPath[currentPath.length - 1];
+    // The path is over: no more steps to come.
+    if (nodes[last]?.last) return steps;
+    const missing = Math.max(EXPECTED_STEPS - steps.length, 1);
+    const placeholders: Block[] = Array.from({ length: missing }, (_, i) => ({
+      id: `${PLACEHOLDER_PREFIX}${i}`,
+      logo: String(steps.length + i + 1),
+      name: "???",
+      description: "",
+      nodes: [],
+    }));
+    return [...steps, ...placeholders];
+  }, [currentPath, nodes]);
 
-  const activeBlockId = currentNode ? blockOfNode[currentNode] : undefined;
-
-  useEffect(() => {
-    if (!activeBlockId) return;
-    const first = !autoOpened.current;
-    autoOpened.current = true;
-    setOpenBlock((prev) =>
-      first ? activeBlockId : prev && prev !== activeBlockId ? null : prev,
-    );
-  }, [activeBlockId]);
-
-  const setNodeComp = useCallback((nid: string, comp: node["comp"]) => {
+  // Editing a step that is not the last one invalidates the steps after it:
+  // they are locked again until this step is validated.
+  const setNodeComp = (nid: string, comp: node["comp"]) => {
+    const index = currentPath.indexOf(nid);
+    if (index !== -1 && index < currentPath.length - 1) {
+      const kept = currentPath.slice(0, index + 1);
+      setNodes((prev) => {
+        const next: nodeList = {};
+        for (const k of kept) next[k] = prev[k];
+        next[nid] = { ...prev[nid], comp, next: null };
+        return next;
+      });
+      setCurrentPath(kept);
+      setCurrentNode(nid);
+      return;
+    }
     setNodes((prev) => ({ ...prev, [nid]: { ...prev[nid], comp } }));
-  }, []);
+  };
 
   const advance = async () => {
     const current = currentNode ? nodes[currentNode] : undefined;
-    if (!current || !currentNode || advancing) return;
+    if (!current || !currentNode || current.last || advancing) return;
     setAdvancing(true);
     try {
-      if (current.last) {
-        const res = await submitCharacter(id, "bob", currentPath, nodes);
-        router.push(`/characters/${res.id}`);
-      } else {
-        await getNextNode(id, nodes, currentNode, currentPath, setNodes, setCurrentNode, setCurrentPath);
-      }
+      const ok = await getNextNode(id, nodes, currentNode, currentPath, setNodes, setCurrentNode, setCurrentPath);
+      // The next step is unlocked, but it is up to the user to open it.
+      if (ok) setOpenBlock(null);
     } finally {
       setAdvancing(false);
     }
   };
 
-  const { blocks } = dashboard;
-  const unlockedCount = blocks.filter((b) => b.nodes.some((nid) => nodes[nid])).length;
+  // The character can be forged once the path is over, every step is filled
+  // and the character has a name.
+  const pathDone = currentPath.length > 0 && !!nodes[currentPath[currentPath.length - 1]]?.last;
+  const missingParts: string[] = [];
+  if (!pathDone) missingParts.push("validate every step");
+  else if (!currentPath.every((nid) => nodes[nid] && isFilled(nodes[nid]))) missingParts.push("fill every step");
+  if (!characterName.trim()) missingParts.push("name your character");
+  const canForge = missingParts.length === 0;
+
+  const forge = async () => {
+    if (!canForge || advancing) return;
+    setAdvancing(true);
+    try {
+      const res = await submitCharacter(id, characterName.trim(), currentPath, nodes);
+      router.push(`/characters/${res.id}`);
+    } catch (e) {
+      console.error(e);
+      alert(e instanceof Error ? e.message : "Failed to create the character");
+    } finally {
+      setAdvancing(false);
+    }
+  };
+
   const modalBlock = blocks.find((b) => b.id === openBlock);
+  const modalNode = modalBlock ? nodes[modalBlock.id] : undefined;
 
   return (
     <div className="sheet-page page-min-h" style={themeStyle}>
@@ -448,34 +444,65 @@ export default function CharacterCreation({
           <Stepper
             blocks={blocks}
             nodes={nodes}
-            currentBlockId={activeBlockId}
+            currentBlockId={currentNode}
             onSelect={setOpenBlock}
           />
 
+          <label className="mt-4 flex items-center justify-center gap-3">
+            <span className="sheet-field-label">Character name</span>
+            <input
+              ref={nameRef}
+              type="text"
+              value={characterName}
+              maxLength={64}
+              placeholder="Name your character"
+              onChange={(e) => setCharacterName(e.target.value)}
+              className="w-64 rounded-sm border border-current/40 bg-transparent px-3 py-1 text-center"
+            />
+          </label>
         </header>
 
         <main id="main-content" className="sheet-main">
           {blocks.length === 0 ? (
             <p className="sheet-empty">The ancient scrolls are loading...</p>
           ) : (
-            renderDashboard(dashboard.grafloria, blocks, (block) => (
-              <BlockCard
-                block={block}
-                nodes={nodes}
-                active={block.id === activeBlockId}
-                onOpen={() => setOpenBlock(block.id)}
-              />
-            ))
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {blocks.map((block) => (
+                <BlockCard
+                  key={block.id}
+                  block={block}
+                  nodes={nodes}
+                  active={block.id === currentNode}
+                  onOpen={() => setOpenBlock(block.id)}
+                />
+              ))}
+            </div>
           )}
+
+          <div className="mt-8 flex flex-col items-center gap-2">
+            <button
+              className="btn sheet-advance disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
+              onClick={forge}
+              disabled={!canForge || advancing}
+              title={canForge ? undefined : `To forge: ${missingParts.join(", ")}`}
+            >
+              Forge Character
+            </button>
+            {!canForge && blocks.length > 0 && (
+              <p className="text-sm opacity-70">To forge: {missingParts.join(", ")}</p>
+            )}
+          </div>
         </main>
       </div>
 
-      {modalBlock && (
+      {modalBlock && modalNode && (
         <BlockModal
+          key={modalBlock.id}
           block={modalBlock}
-          nodes={nodes}
-          currentNode={currentNode}
-          setNodeComp={setNodeComp}
+          nid={modalBlock.id}
+          n={modalNode}
+          isCurrent={modalBlock.id === currentNode}
+          onChange={(comp) => setNodeComp(modalBlock.id, comp)}
           onClose={() => setOpenBlock(null)}
           onAdvance={advance}
           advancing={advancing}
