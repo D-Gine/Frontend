@@ -32,6 +32,13 @@ export function adaptNode(res: any): { id: string; node: node } | null {
   };
 }
 
+// Value of a node: the value of its type when it has a single one, otherwise
+// the whole component. This is what the API expects in node_values.
+export function getNodeValue(n: node) {
+  const types = n.component_types ?? [];
+  return types.length === 1 ? n.comp[types[0].name] : n.comp;
+}
+
 export interface nodeList {
   [key: string]: node;
 }
