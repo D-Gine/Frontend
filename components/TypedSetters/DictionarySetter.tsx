@@ -1,5 +1,11 @@
+"use client";
+
+import { useParams } from "next/navigation";
 import { useState } from "react";
+import { toInterface } from "./to_interface";
 import { TypedSetter } from "./typed_setter.type";
+import { useTypes } from "./type_cache";
+import { TypeComponents } from "./utils";
 
 type Row = { key: string; value: string };
 
@@ -17,11 +23,60 @@ const inputStyle: React.CSSProperties = {
   boxSizing: "border-box",
 };
 
-export default function DictionarySetter({
+// Dictionary with a typed interface: { field: type id }. Each field type is
+// fetched (cached) and rendered with the matching setter.
+function InterfaceDictionary({
   setter,
   component,
   type_interface,
 }: TypedSetter) {
+  const { name, metadata } = type_interface;
+  const params = useParams<{ id: string }>();
+  const fields: Record<string, string> = metadata.interface;
+  const { types, loading, error } = useTypes(params?.id, fields);
+
+  const current = component[name];
+  const value: Record<string, any> =
+    current && typeof current === "object" ? current : {};
+
+  function setField(field: string, fieldValue: any) {
+    const next = { ...value };
+    if (fieldValue === undefined) delete next[field];
+    else next[field] = fieldValue;
+    setter({ ...component, [name]: next });
+  }
+
+  return (
+    <div className="flex w-full flex-col gap-3">
+      {loading && <span className="text-xs italic">chargement…</span>}
+      {error && <span className="text-xs italic text-red-400">{error}</span>}
+      {Object.keys(fields).map((field) => {
+        const fieldType = types[field];
+        if (!fieldType) return null;
+        const sub = toInterface(fieldType, field, fieldType.id);
+        const Component = TypeComponents[sub.type];
+        if (!Component) {
+          return (
+            <p key={field} className="text-sm italic">
+              Type non supporté : {String(sub.type)} ({field})
+            </p>
+          );
+        }
+        return (
+          <Component
+            key={field}
+            component={{ [field]: value[field] }}
+            setter={(data: any) => setField(field, data[field])}
+            type_interface={sub}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+// Dictionary without interface: free key / value rows.
+function FreeDictionary({ setter, component, type_interface }: TypedSetter) {
   const { name } = type_interface;
 
   const [rows, setRows] = useState<Row[]>(() =>
@@ -84,4 +139,12 @@ export default function DictionarySetter({
       </button>
     </div>
   );
+}
+
+export default function DictionarySetter(props: TypedSetter) {
+  const iface = props.type_interface.metadata.interface;
+  if (iface && typeof iface === "object" && Object.keys(iface).length > 0) {
+    return <InterfaceDictionary {...props} />;
+  }
+  return <FreeDictionary {...props} />;
 }

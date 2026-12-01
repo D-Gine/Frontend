@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TypeComponents } from "@/components/TypedSetters/utils";
+import { ValueText } from "@/components/TypedShower/ValueText";
 import { node, nodeList, adaptNode } from "./node_type";
 import { submitCharacter } from "./submit";
 import { getNextNode } from "./get_next_node";
@@ -18,11 +19,6 @@ const IMAGE_SRC = /^(https?:|\/|data:)/;
 
 const cx = (...classes: (string | false | undefined)[]) => classes.filter(Boolean).join(" ");
 
-function nodeValue(n: node) {
-  const types = n.component_types ?? [];
-  return types.length === 1 ? n.comp[types[0].name] : n.comp;
-}
-
 function fmt(v: unknown): string {
   if (v === undefined || v === null || v === "") return "—";
   if (Array.isArray(v)) return v.map(fmt).join(", ");
@@ -32,6 +28,20 @@ function fmt(v: unknown): string {
       .join(", ");
   }
   return String(v);
+}
+
+// Value of a node as readable text (enum names instead of ids, typed
+// dictionaries and lists), falls back to a plain dump when the node has
+// several types.
+function NodeValue({ n }: { n: node }) {
+  const types = n.component_types ?? [];
+  if (types.length === 1) {
+    const t = types[0];
+    return (
+      <ValueText type={t.type} metadata={t.metadata} value={n.comp[t.name]} />
+    );
+  }
+  return <>{fmt(n.comp)}</>;
 }
 
 function isFilled(n: node) {
@@ -132,7 +142,7 @@ function BlockCard({
               <li key={nid} className="sheet-row">
                 <span className="sheet-row-name">{nodes[nid].name}</span>
                 <span className={cx("sheet-row-val", !isFilled(nodes[nid]) && "sheet-row-val--empty")}>
-                  {fmt(nodeValue(nodes[nid]))}
+                  <NodeValue n={nodes[nid]} />
                 </span>
               </li>
             ))}
