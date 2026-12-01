@@ -26,7 +26,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased brightness-150`}
+        className={`${geistSans.variable} ${geistMono.variable} antialiased brightness-110*`}
       >
         <NavbarDGine />
         {children}
