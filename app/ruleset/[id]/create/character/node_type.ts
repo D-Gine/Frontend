@@ -22,7 +22,7 @@ function toInterface(t: any, name: string, template_id: string): type {
   };
 
   if (t?.base === "enum") {
-    metadata.possible_values = t.options ?? [];
+    if (Array.isArray(t.options)) metadata.possible_values = t.options;
   }
   if (t?.base === "list") {
     if (r.max_length) metadata.size = r.max_length;
