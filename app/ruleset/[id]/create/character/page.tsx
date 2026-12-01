@@ -25,9 +25,7 @@ function fmt(v: unknown): string {
   return String(v);
 }
 
-// Value of a node as readable text (enum names instead of ids, typed
-// dictionaries and lists), falls back to a plain dump when the node has
-// several types.
+
 function NodeValue({ n, stacked }: { n: node; stacked?: boolean }) {
   const types = n.component_types ?? [];
   if (types.length === 1) {
@@ -147,22 +145,26 @@ function BlockCard({
 function NodeForm({
   nid,
   n,
+  inputs,
   onChange,
 }: {
   nid: string;
   n: node;
+  inputs?: Record<string, unknown>;
   onChange: (comp: node["comp"]) => void;
 }) {
+  console.log("inputs du bloc", inputs);
   return (
     <>
       {n.component_types.map((type, i) => {
         const Component = TypeComponents[type.type];
+        const field = inputs ? { ...type, metadata: { ...type.metadata, ...inputs } } : type;
         return (
           <div key={`${nid}-${i}-${type.name}`} className="sheet-field">
-            <div className="sheet-field-label">{type.name}</div>
+            {type.name !== type.type && <div className="sheet-field-label">{type.name}</div>}
             <div className="sheet-field-body">
               {Component ? (
-                <Component component={n.comp} setter={onChange} type_interface={type} />
+                <Component component={n.comp} setter={onChange} type_interface={field} />
               ) : (
                 <p className="text-sm italic">Unsupported type: {String(type.type)}</p>
               )}
@@ -319,7 +321,12 @@ function BlockModal({
           {n && activeNid && (
             <section key={activeNid}>
               {!hasTabs && <h3 className="sheet-node-title">{n.name}</h3>}
-              <NodeForm nid={activeNid} n={n} onChange={(comp) => setNodeComp(activeNid, comp)} />
+              <NodeForm
+                nid={activeNid}
+                n={n}
+                inputs={block.inputs}
+                onChange={(comp) => setNodeComp(activeNid, comp)}
+              />
               {isCurrent && !n.last ? (
                 <button
                   className="btn sheet-advance"
