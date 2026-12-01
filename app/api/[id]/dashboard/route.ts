@@ -209,14 +209,23 @@ export async function GET(
           logo: "N",
           name: "Niveau",
           description: "",
-          nodes: [LEVEL]
+          nodes: [LEVEL],
+          inputs: {
+              display: "stepper" ,
+          },
         },
         {
           id: "class",
           logo: "C",
           name: "Classe",
           description: "",
-          nodes: [CLASS]
+          nodes: [CLASS],
+          inputs: {
+            deep: {
+              class: { display: "carousel" },
+              level: { display: "stepper" },
+            },
+          },
         },
         {
           id: "background",
@@ -237,7 +246,12 @@ export async function GET(
           logo: "R",
           name: "Race",
           description: "",
-          nodes: []
+          nodes: [],
+          inputs: {
+            deep: {
+              class: { display: "carousel" },
+            },
+          },
         },
         {
           id: "alignment",
@@ -251,14 +265,22 @@ export async function GET(
           logo: "",
           name: "Points d'expérience",
           description: "",
-          nodes: []
+          nodes: [],
+          inputs: {
+              display: "stepper" ,
+          },
         },
         {
           id: "abilities",
           logo: "S",
           name: "Caractéristiques",
           description: "",
-          nodes: [BASE_STATS]
+          nodes: [BASE_STATS],
+          inputs: {
+            deep: {
+              class: { display: "carousel" },
+            },
+          },
         },
         {
           id: "inspiration",
@@ -272,84 +294,122 @@ export async function GET(
           logo: "",
           name: "Bonus de maîtrise",
           description: "",
-          nodes: []
+          nodes: [],
+          inputs: {
+              display: "stepper" ,
+          },
         },
         {
           id: "saves",
           logo: "",
           name: "Jets de sauvegarde",
           description: "",
-          nodes: []
+          nodes: [],
+          inputs: {
+              display: "stepper" ,
+          },
         },
         {
           id: "skills",
           logo: "",
           name: "Compétences",
           description: "",
-          nodes: []
+          nodes: [],
+          inputs: {
+            deep: {
+              class: { display: "carousel" },
+            },
+          },
         },
         {
           id: "armor",
           logo: "",
           name: "CA",
           description: "",
-          nodes: []
+          nodes: [],
+          inputs: {
+              display: "stepper" ,
+          },
         },
         {
           id: "initiative",
           logo: "",
           name: "Initiative",
           description: "",
-          nodes: []
+          nodes: [],
+          inputs: {
+              display: "stepper" ,
+          },
         },
         {
           id: "speed",
           logo: "",
           name: "Vitesse",
           description: "",
-          nodes: []
+          nodes: [],
+          inputs: {
+              display: "stepper" ,
+          },
         },
         {
           id: "hp",
           logo: "♥",
           name: "Points de vie max",
           description: "",
-          nodes: [HP]
+          nodes: [HP],
+          inputs: {
+              display: "stepper" ,
+          },
         },
         {
           id: "temp_hp",
           logo: "",
           name: "Points de vie temporaires",
           description: "",
-          nodes: []
+          nodes: [],
+          inputs: {
+              display: "stepper" ,
+          },
         },
         {
           id: "hit_dice",
           logo: "",
           name: "Dés de vie",
           description: "",
-          nodes: []
+          nodes: [],
+          inputs: {
+              display: "stepper" ,
+          },
         },
         {
           id: "death_saves",
           logo: "",
           name: "Jets de sauvegarde contre la mort",
           description: "",
-          nodes: []
+          nodes: [],
+          inputs: {
+              display: "stepper" ,
+          },
         },
         {
           id: "attacks",
           logo: "✦",
           name: "Attaques et sorts",
           description: "",
-          nodes: SPELL_NODES
+          nodes: SPELL_NODES,
+          inputs: {
+              display: "stepper",
+          },
         },
         {
           id: "traits",
           logo: "",
           name: "Traits de personnalité",
           description: "",
-          nodes: []
+          nodes: [],
+          inputs: {
+               display: "stepper",
+          },
         },
         {
           id: "ideals",
@@ -377,7 +437,10 @@ export async function GET(
           logo: "✧",
           name: "Capacités et traits",
           description: "",
-          nodes: PATH_NODES
+          nodes: PATH_NODES,
+          inputs: {
+              display: "carousel",
+          },
         },
         {
           id: "passive",
@@ -401,20 +464,18 @@ export async function GET(
           nodes: []
         }
       ],
-      theme: {
+            theme: {
         colors: {
-          page: "#3d2807",
-          panel: "#1f1502",
-          accent: "#b3262d",
-          text: "#f0dcae",
-          highlight: "#e6c273",
-          paper: "#ffffff",
+          paper: "rgba(250, 244, 228, .96)",
+          locked: "rgba(228, 214, 182, .9)",
+          gold: "#8f6f3a",
+          seal: "#8a1f1a",
+          accent: "#7a1f14",
           ink: "#2a1a14",
         },
         fonts: {
-          body: "'Roboto Condensed', sans-serif",
-          heading: "'Cinzel', serif",
-          import: "https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Cinzel:wght@600;700;900&display=swap",
+          body: "'Cormorant Garamond', Georgia, serif",
+          heading: "'Cinzel', Georgia, serif",
         },
       },
     },
