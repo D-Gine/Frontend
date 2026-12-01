@@ -1,0 +1,156 @@
+"use client";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+import React from "react";
+import {
+  hasInterface,
+  useEnumName,
+  useInterfaceFields,
+  useListItemType,
+} from "./resolve";
+
+type Meta = { [key: string]: any };
+
+function isEmpty(v: unknown) {
+  return v === undefined || v === null || v === "";
+}
+
+function EnumText({ metadata, value }: { metadata: Meta; value: any }) {
+  const name = useEnumName(metadata, value);
+  return <>{name ?? String(value)}</>;
+}
+
+function DictionaryText({
+  metadata,
+  value,
+  stacked,
+}: {
+  metadata: Meta;
+  value: any;
+  stacked?: boolean;
+}) {
+  const fields = useInterfaceFields(metadata);
+  const dict: Record<string, any> = typeof value === "object" ? value : {};
+
+  if (!hasInterface(metadata)) {
+    const entries = Object.entries(dict).map(([k, v]) => `${k}: ${String(v)}`);
+    return stacked ? (
+      <>
+        {entries.map((e) => (
+          <span key={e} className="block">
+            {e}
+          </span>
+        ))}
+      </>
+    ) : (
+      <>{entries.join(", ")}</>
+    );
+  }
+  if (fields.length === 0) return <>…</>;
+  if (stacked) {
+    const single = fields.length === 1;
+    return (
+      <>
+        {fields.map(({ field, iface }) => (
+          <span key={field} className="block">
+            {!single && <>{field}: </>}
+            <ValueText
+              type={iface.type}
+              metadata={iface.metadata}
+              value={dict[field]}
+              stacked={single}
+            />
+          </span>
+        ))}
+      </>
+    );
+  }
+  return (
+    <>
+      {fields.map(({ field, iface }, i) => (
+        <React.Fragment key={field}>
+          {i > 0 && ", "}
+          {field}:{" "}
+          <ValueText
+            type={iface.type}
+            metadata={iface.metadata}
+            value={dict[field]}
+          />
+        </React.Fragment>
+      ))}
+    </>
+  );
+}
+
+function ListText({
+  metadata,
+  value,
+  stacked,
+}: {
+  metadata: Meta;
+  value: any;
+  stacked?: boolean;
+}) {
+  const nested = useListItemType(metadata);
+  const items: any[] = Array.isArray(value) ? value : [];
+  if (!nested) return <>…</>;
+  if (stacked) {
+    return (
+      <>
+        {items.map((item, i) => (
+          <span key={i} className="block">
+            <ValueText
+              type={nested.type}
+              metadata={nested.metadata}
+              value={item}
+            />
+          </span>
+        ))}
+      </>
+    );
+  }
+  return (
+    <>
+      {items.map((item, i) => (
+        <React.Fragment key={i}>
+          {i > 0 && " ; "}
+          <ValueText
+            type={nested.type}
+            metadata={nested.metadata}
+            value={item}
+          />
+        </React.Fragment>
+      ))}
+    </>
+  );
+}
+
+// Inline, readable text of a value: enum ids are replaced by their
+// names, dictionaries and lists are rendered from their resolved types.
+// `stacked` puts the top-level fields / items one per line (for blocks).
+export function ValueText({
+  type,
+  metadata,
+  value,
+  stacked,
+}: {
+  type: string;
+  metadata: Meta;
+  value: any;
+  stacked?: boolean;
+}): React.JSX.Element {
+  if (isEmpty(value)) return <>—</>;
+  switch (type) {
+    case "enum":
+    case "enum_tag":
+      return <EnumText metadata={metadata} value={value} />;
+    case "dictionary":
+      return <DictionaryText metadata={metadata} value={value} stacked={stacked} />;
+    case "list":
+      return <ListText metadata={metadata} value={value} stacked={stacked} />;
+    default:
+      return (
+        <>{typeof value === "object" ? JSON.stringify(value) : String(value)}</>
+      );
+  }
+}

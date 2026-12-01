@@ -1,58 +1,346 @@
 "use client";
-import { type } from "@/components/TypedSetters/typed_setter.type";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 import { TypeComponents } from "@/components/TypedSetters/utils";
-import React, { useEffect, useState } from "react";
-import { node, nodeList } from "./node_type";
+import { ValueText } from "@/components/TypedShower/ValueText";
+import { node, nodeList, adaptNode } from "./node_type";
 import { submitCharacter } from "./submit";
 import { getNextNode } from "./get_next_node";
-import { useParams, useRouter } from "next/navigation";
+import { Block, Dashboard, fetchDashboard, renderDashboard, themeOverrides } from "./dashboard";
+import "./sheet.css";
 
-const possibility: type[] = [
-  {
-    name: "Normal Number",
-    type: "number",
-    metadata: { number: "float" },
-  },
-  {
-    name: "Ranged Number",
-    type: "number",
-    metadata: { number: "int", min: 0, max: 20 },
-  },
-  {
-    name: "Name",
-    type: "string",
-    metadata: { max: 10 },
-  },
-  {
-    name: "Stats",
-    type: "list",
-    metadata: {
-      nested: {
-        name: "Stat",
-        type: "number",
-        metadata: { min: 0, max: 20, type: "int" },
-      },
-      size: 4,
-    },
-  },
-  {
-    name: "Spells",
-    type: "list",
-    metadata: {
-      size: 5,
-      nested: {
-        name: "Spell",
-        type: "enum_tag",
-        metadata: {
-          possible_values: [
-            { id: "1", name: "Acid Splash" },
-            { id: "2", name: "Call Lightning" },
-          ],
-        },
-      },
-    },
-  },
-];
+const IMAGE_SRC = /^(https?:|\/|data:)/;
+
+const cx = (...classes: (string | false | undefined)[]) => classes.filter(Boolean).join(" ");
+
+function fmt(v: unknown): string {
+  if (v === undefined || v === null || v === "") return "—";
+  if (Array.isArray(v)) return v.map(fmt).join(", ");
+  if (typeof v === "object") {
+    return Object.entries(v)
+      .map(([key, value]) => `${key}: ${fmt(value)}`)
+      .join(", ");
+  }
+  return String(v);
+}
+
+// Value of a node as readable text (enum names instead of ids, typed
+// dictionaries and lists), falls back to a plain dump when the node has
+// several types.
+function NodeValue({ n, stacked }: { n: node; stacked?: boolean }) {
+  const types = n.component_types ?? [];
+  if (types.length === 1) {
+    const t = types[0];
+    return (
+      <ValueText
+        type={t.type}
+        metadata={t.metadata}
+        value={n.comp[t.name]}
+        stacked={stacked}
+      />
+    );
+  }
+  return <>{fmt(n.comp)}</>;
+}
+
+function hasValue(v: unknown): boolean {
+  if (v === undefined || v === null || v === "") return false;
+  if (Array.isArray(v)) return v.some(hasValue);
+  if (typeof v === "object") return Object.values(v).some(hasValue);
+  return true;
+}
+
+function isFilled(n: node) {
+  return hasValue(n.comp);
+}
+
+function Logo({ src }: { src: string }) {
+  if (!src) return null;
+  if (IMAGE_SRC.test(src)) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={src} alt="" className="sheet-logo" />;
+  }
+  return (
+    <span className="sheet-logo sheet-logo--emoji" aria-hidden>
+      {src}
+    </span>
+  );
+}
+
+function BlockCard({
+  block,
+  nodes,
+  active,
+  onOpen,
+}: {
+  block: Block;
+  nodes: nodeList;
+  active: boolean;
+  onOpen: () => void;
+}) {
+  const loaded = block.nodes.filter((nid) => nodes[nid]);
+  const unlocked = loaded.length > 0;
+  const filled = loaded.filter((nid) => isFilled(nodes[nid])).length;
+  // A block with a single node only shows its value: the node name would just
+  // repeat the title.
+  const single = block.nodes.length === 1;
+
+  return (
+    <article
+      className={cx(
+        "sheet-panel sheet-block",
+        block.variant && `sheet-block--${block.variant}`,
+        unlocked ? "sheet-unlock" : "sheet-block--locked",
+        active && "sheet-active",
+      )}
+    >
+      <div className="sheet-block-head">
+        <Logo src={block.logo} />
+        <div className="sheet-block-text">
+          <h3 className="sheet-block-title">{block.name}</h3>
+          {unlocked && block.description && (
+            <p className="sheet-block-desc">{block.description}</p>
+          )}
+        </div>
+        {unlocked && !single && (
+          <span className="sheet-block-count">
+            {filled}/{loaded.length}
+          </span>
+        )}
+      </div>
+
+      {unlocked ? (
+        <>
+          <ul className="sheet-rows">
+            {loaded.map((nid) => (
+              <li key={nid} className="sheet-row">
+                {!single && <span className="sheet-row-name">{nodes[nid].name}</span>}
+                <span
+                  className={cx(
+                    "sheet-row-val",
+                    single && "sheet-row-val--wrap",
+                    !isFilled(nodes[nid]) && "sheet-row-val--empty",
+                  )}
+                >
+                  <NodeValue n={nodes[nid]} stacked={single} />
+                </span>
+              </li>
+            ))}
+          </ul>
+          <button
+            className="sheet-block-open"
+            onClick={onOpen}
+            aria-label={`Edit ${block.name}`}
+          />
+        </>
+      ) : (
+        <>
+          <span className="sheet-seal" aria-hidden />
+          <span className="sr-only">Locked</span>
+        </>
+      )}
+    </article>
+  );
+}
+
+function NodeForm({
+  nid,
+  n,
+  onChange,
+}: {
+  nid: string;
+  n: node;
+  onChange: (comp: node["comp"]) => void;
+}) {
+  return (
+    <>
+      {n.component_types.map((type, i) => {
+        const Component = TypeComponents[type.type];
+        return (
+          <div key={`${nid}-${i}-${type.name}`} className="sheet-field">
+            <div className="sheet-field-label">{type.name}</div>
+            <div className="sheet-field-body">
+              {Component ? (
+                <Component component={n.comp} setter={onChange} type_interface={type} />
+              ) : (
+                <p className="text-sm italic">Unsupported type: {String(type.type)}</p>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+// One modal per block. A block can hold several nodes (e.g. level and class);
+// there is one tab per node that is already unlocked.
+function BlockModal({
+  block,
+  nodes,
+  currentNode,
+  setNodeComp,
+  onClose,
+  onAdvance,
+  advancing,
+  themeStyle,
+}: {
+  block: Block;
+  nodes: nodeList;
+  currentNode?: string;
+  themeStyle: React.CSSProperties;
+  setNodeComp: (nid: string, comp: node["comp"]) => void;
+  onClose: () => void;
+  onAdvance: () => void;
+  advancing: boolean;
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const unlockedIds = block.nodes.filter((nid) => nodes[nid]);
+  const hasTabs = unlockedIds.length > 1;
+
+  const [activeNid, setActiveNid] = useState<string | undefined>(() =>
+    currentNode && unlockedIds.includes(currentNode) ? currentNode : unlockedIds[0],
+  );
+
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const el = document.createElement("div");
+    document.documentElement.appendChild(el);
+    setHost(el);
+    return () => {
+      el.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (host) dialogRef.current?.focus();
+  }, [host]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  // editing a step locks the following ones: the current node moves back
+  useEffect(() => {
+    if (currentNode && block.nodes.includes(currentNode)) setActiveNid(currentNode);
+  }, [currentNode, block.nodes]);
+
+  const onTabKeys = (e: React.KeyboardEvent) => {
+    const index = activeNid ? unlockedIds.indexOf(activeNid) : -1;
+    const last = unlockedIds.length - 1;
+    const targets: Record<string, string | undefined> = {
+      ArrowRight: unlockedIds[index === last ? 0 : index + 1],
+      ArrowLeft: unlockedIds[index <= 0 ? last : index - 1],
+      Home: unlockedIds[0],
+      End: unlockedIds[last],
+    };
+    const next = targets[e.key];
+    if (!next) return;
+    e.preventDefault();
+    setActiveNid(next);
+    document.getElementById(`tab-${next}`)?.focus();
+  };
+
+  const n = activeNid ? nodes[activeNid] : undefined;
+  const isCurrent = !!activeNid && activeNid === currentNode;
+
+  if (!host) return null;
+
+  // Outside of the body, the modal needs the same filter and the sheet theme.
+  return createPortal(
+    <div
+      className="sheet-backdrop brightness-150"
+      style={themeStyle}
+      onClick={onClose}
+    >
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="sheet-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={block.name}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className="sheet-modal-head">
+          <Logo src={block.logo} />
+          <div>
+            <h2 className="sheet-modal-title">{block.name}</h2>
+            <p className="sheet-modal-desc">{block.description}</p>
+          </div>
+          <button className="sheet-close" onClick={onClose} aria-label="Close">
+            <span aria-hidden>✕</span>
+          </button>
+        </header>
+
+        {hasTabs && (
+          <div
+            className="sheet-tabstrip"
+            role="tablist"
+            aria-label={`${block.name} steps`}
+            onKeyDown={onTabKeys}
+          >
+            {unlockedIds.map((nid) => {
+              const selected = nid === activeNid;
+              return (
+                <button
+                  key={nid}
+                  id={`tab-${nid}`}
+                  role="tab"
+                  aria-selected={selected}
+                  aria-controls="sheet-tabpanel"
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => setActiveNid(nid)}
+                  className={cx("sheet-tab", selected && "sheet-tab--active")}
+                  title={nodes[nid].name}
+                >
+                  <span className="sheet-tab-label">{nodes[nid].name}</span>
+                  {nid === currentNode && (
+                    <>
+                      <span className="sheet-tab-dot" aria-hidden />
+                      <span className="sr-only">(current step)</span>
+                    </>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <div
+          id="sheet-tabpanel"
+          className={cx("sheet-modal-body", hasTabs && "sheet-modal-body--tabbed")}
+          role={hasTabs ? "tabpanel" : undefined}
+          aria-labelledby={hasTabs && activeNid ? `tab-${activeNid}` : undefined}
+        >
+          {n && activeNid && (
+            <section key={activeNid}>
+              {!hasTabs && <h3 className="sheet-node-title">{n.name}</h3>}
+              <NodeForm nid={activeNid} n={n} onChange={(comp) => setNodeComp(activeNid, comp)} />
+              {isCurrent && !n.last ? (
+                <button
+                  className="btn sheet-advance"
+                  onClick={onAdvance}
+                  disabled={advancing || !isFilled(n)}
+                >
+                  Validate
+                </button>
+              ) : (
+                <button className="btn sheet-advance" onClick={onClose}>
+                  {isCurrent ? "Done" : "Close"}
+                </button>
+              )}
+            </section>
+          )}
+        </div>
+      </div>
+    </div>,
+    host,
+  );
+}
 
 export default function CharacterCreation({
   params,
@@ -62,335 +350,217 @@ export default function CharacterCreation({
   const { id } = React.use(params);
   const router = useRouter();
 
+  const [dashboard, setDashboard] = useState<Dashboard>({ grafloria: {}, blocks: [], theme: {} });
   const [nodes, setNodes] = useState<nodeList>({});
-  const [name, setName] = useState<string>("");
-  const [currentNode, setCurrentNode] = useState<string | undefined>(undefined);
+  const [currentNode, setCurrentNode] = useState<string | undefined>();
   const [currentPath, setCurrentPath] = useState<string[]>([]);
+  const [openBlock, setOpenBlock] = useState<string | null>(null);
+  const [advancing, setAdvancing] = useState(false);
+  const [characterName, setCharacterName] = useState("");
+  const nameRef = useRef<HTMLInputElement>(null);
+
+  const { style: themeStyle, fontImport } = useMemo(
+    () => themeOverrides(dashboard.theme),
+    [dashboard.theme],
+  );
 
   useEffect(() => {
     if (!id) return;
-    fetch(`/api/ruleset/first_node?ruleset_id=${id}`, {
-      method: "GET",
-    }).then((data) => {
-      if (data.status != 200) {
-        alert("failed to fetch next"); // switch to good thing
-      }
-      data.json().then((res) => {
-        setNodes({
-          [res.node_id]: {
-            comp_id: res.component_id,
-            name: res.name,
-            last: res.last,
-            comp: {},
-            next: null,
-            component_types: res.component_types,
-          },
-        });
-        setCurrentNode(res.node_id);
-        setCurrentPath([res.node_id]);
+    let cancelled = false;
+    fetchDashboard(id)
+      .then((d) => !cancelled && setDashboard(d))
+      .catch((e) => {
+        console.error(e);
+        alert("Failed to load the sheet");
       });
-    });
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
-  // Step index for progress bar
-  const stepIndex = currentNode ? currentPath.indexOf(currentNode) : 0;
-  const totalSteps = currentPath.length;
+  useEffect(() => {
+    if (!id) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const resp = await fetch(`/api/${id}/first_node`);
+        if (!resp.ok) {
+          alert("failed to fetch first node");
+          return;
+        }
+        const adapted = adaptNode(await resp.json());
+        if (cancelled) return;
+        if (!adapted) {
+          alert("no first node returned");
+          return;
+        }
+        setNodes({ [adapted.id]: adapted.node });
+        setCurrentNode(adapted.id);
+        setCurrentPath([adapted.id]);
+      } catch (e) {
+        console.error(e);
+        alert("failed to fetch first node");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  // The blocks come from the sheet config, and each one lists every node it
+  // can hold
+  const blocks = useMemo<Block[]>(() => {
+    const inBlock = new Set(dashboard.blocks.flatMap((b) => b.nodes));
+    const extra: Record<string, string[]> = {};
+    currentPath.forEach((nid, i) => {
+      if (!nodes[nid] || inBlock.has(nid) || i === 0) return;
+      const previous = currentPath[i - 1];
+      const host = dashboard.blocks.find((b) => b.nodes.includes(previous))
+        ?? dashboard.blocks.find((b) => extra[b.id]?.includes(previous));
+      if (host) (extra[host.id] ??= []).push(nid);
+      else console.warn("Node in no block of the sheet:", nid);
+    });
+    if (Object.keys(extra).length === 0) return dashboard.blocks;
+    return dashboard.blocks.map((b) =>
+      extra[b.id] ? { ...b, nodes: [...b.nodes, ...extra[b.id]] } : b,
+    );
+  }, [dashboard.blocks, currentPath, nodes]);
+
+  const blockOfNode = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const b of blocks) for (const nid of b.nodes) map[nid] = b.id;
+    return map;
+  }, [blocks]);
+
+  const activeBlockId = currentNode ? blockOfNode[currentNode] : undefined;
+
+  // Editing a step that is not the last one invalidates the steps after it:
+  // they are locked again until this step is validated.
+  const setNodeComp = (nid: string, comp: node["comp"]) => {
+    const index = currentPath.indexOf(nid);
+    if (index !== -1 && index < currentPath.length - 1) {
+      const kept = currentPath.slice(0, index + 1);
+      setNodes((prev) => {
+        const next: nodeList = {};
+        for (const k of kept) next[k] = prev[k];
+        next[nid] = { ...prev[nid], comp, next: null };
+        return next;
+      });
+      setCurrentPath(kept);
+      setCurrentNode(nid);
+      return;
+    }
+    setNodes((prev) => ({ ...prev, [nid]: { ...prev[nid], comp } }));
+  };
+
+  const advance = async () => {
+    const current = currentNode ? nodes[currentNode] : undefined;
+    if (!current || !currentNode || current.last || advancing) return;
+    setAdvancing(true);
+    try {
+      const ok = await getNextNode(id, nodes, currentNode, currentPath, setNodes, setCurrentNode, setCurrentPath);
+      // The next step is unlocked, but it is up to the user to open it.
+      if (ok) setOpenBlock(null);
+    } finally {
+      setAdvancing(false);
+    }
+  };
+
+  // The character can be forged once the path is over, every step is filled
+  // and the character has a name.
+  const pathDone = currentPath.length > 0 && !!nodes[currentPath[currentPath.length - 1]]?.last;
+  const missingParts: string[] = [];
+  if (!pathDone) missingParts.push("validate every step");
+  else if (!currentPath.every((nid) => nodes[nid] && isFilled(nodes[nid]))) missingParts.push("fill every step");
+  if (!characterName.trim()) missingParts.push("name your character");
+  const canForge = missingParts.length === 0;
+
+  const forge = async () => {
+    if (!canForge || advancing) return;
+    setAdvancing(true);
+    try {
+      const res = await submitCharacter(id, characterName.trim(), currentPath, nodes);
+      router.push(`/characters/${res.id}`);
+    } catch (e) {
+      console.error(e);
+      alert(e instanceof Error ? e.message : "Failed to create the character");
+    } finally {
+      setAdvancing(false);
+    }
+  };
+
+  const modalBlock = blocks.find((b) => b.id === openBlock);
+  const blockById = useMemo(() => new Map(blocks.map((b) => [b.id, b])), [blocks]);
 
   return (
-    <>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap');
-        .font-cinzel  { font-family: 'Cinzel', serif; }
-        .font-crimson { font-family: 'Crimson Text', Georgia, serif; }
+    <div className="sheet-page page-min-h" style={themeStyle}>
+      {fontImport && <style>{`@import url('${fontImport}');`}</style>}
 
-        @keyframes float {
-          0%, 100% { transform: translateY(0px); }
-          50%       { transform: translateY(-6px); }
-        }
-        @keyframes runeGlow {
-          0%, 100% { opacity: 0.03; }
-          50%       { opacity: 0.08; }
-        }
-        @keyframes fadeInUp {
-          from { opacity: 0; transform: translateY(14px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes shimmer {
-          0%   { background-position: -200% center; }
-          100% { background-position: 200% center; }
-        }
-
-        .animate-float    { animation: float 4s ease-in-out infinite; }
-        .animate-runeglow { animation: runeGlow 6s ease-in-out infinite; }
-        .animate-fadein   { animation: fadeInUp 0.6s ease both; }
-
-        .gold-btn {
-          background: linear-gradient(135deg, #a07830 0%, #7a5c20 50%, #a07830 100%);
-          transition: all 0.3s;
-        }
-        .gold-btn:hover {
-          background: linear-gradient(135deg, #c9a35a 0%, #a07830 50%, #c9a35a 100%);
-          box-shadow: 0 0 25px rgba(201,163,90,0.4), 0 4px 15px rgba(0,0,0,0.4);
-          transform: translateY(-1px);
-        }
-        .ghost-btn {
-          transition: all 0.3s;
-          border: 1px solid rgba(139,115,85,0.3);
-        }
-        .ghost-btn:hover {
-          border-color: rgba(201,163,90,0.5);
-          color: #c9a35a;
-          background: rgba(160,120,48,0.08);
-        }
-        .card-corner::before,
-        .card-corner::after {
-          content: '';
-          position: absolute;
-          width: 10px; height: 10px;
-          border-color: rgba(160,120,48,0.35);
-          border-style: solid;
-        }
-        .progress-fill {
-          background: linear-gradient(90deg, #7a5c20, #c9a35a, #7a5c20);
-          background-size: 200% auto;
-          animation: shimmer 2s linear infinite;
-          transition: width 0.5s ease;
-        }
-      `}</style>
-
-      {/* Page wrapper */}
-      <div className="font-crimson relative min-h-screen overflow-hidden bg-[#0a0805]">
-        {/* Ambient glows */}
-        <div
-          className="pointer-events-none fixed inset-0 z-0"
-          style={{
-            backgroundImage: `
-              radial-gradient(ellipse 80% 60% at 20% 10%, rgba(80,50,10,0.08) 0%, transparent 60%),
-              radial-gradient(ellipse 60% 40% at 80% 80%, rgba(60,30,5,0.06) 0%, transparent 60%)
-            `,
-          }}
-        />
-
-        {/* Rune watermark */}
-        <div className="animate-runeglow pointer-events-none fixed left-1/2 top-1/2 z-0 -translate-x-1/2 -translate-y-1/2 select-none font-serif text-[500px] leading-none text-[rgba(160,120,48,0.03)]">
-          ✦
-        </div>
-
-        {/* Content */}
-        <div className="relative z-10 mx-auto max-w-5xl px-6 pb-20 pt-10">
-          {/* Header */}
-          <div className="animate-fadein mb-10 text-center">
-            <div className="mb-3 flex items-center justify-center gap-4">
-              <div className="h-px flex-1 bg-gradient-to-r from-transparent to-[rgba(160,120,48,0.5)]" />
-              <span className="animate-float text-2xl text-[#c9a35a]">⚜</span>
-              <div className="h-px flex-1 bg-gradient-to-l from-transparent to-[rgba(160,120,48,0.5)]" />
-            </div>
-
-            <h1
-              className="font-cinzel mb-2 text-[clamp(22px,4vw,38px)] font-black uppercase tracking-[4px] text-[#c9a35a]"
-              style={{
-                textShadow:
-                  "0 0 40px rgba(201,163,90,0.3), 0 2px 4px rgba(0,0,0,0.8)",
-              }}
-            >
-              Character Forge
-            </h1>
-            <p className="font-crimson text-sm italic tracking-widest text-[#6b5535]">
-              Shape your legend, adventurer
-            </p>
-
-            {/* Progress bar */}
-            <div className="mx-auto mt-6 max-w-xs">
-              <div className="mb-1 flex justify-between">
-                <span className="font-cinzel text-[10px] tracking-widest text-[#4a3820]">
-                  PROGRESS
-                </span>
-                <span className="font-cinzel text-[10px] tracking-widest text-[#6b5535]">
-                  {stepIndex + 1} / {totalSteps}
-                </span>
-              </div>
-              <div className="h-1 w-full rounded-full bg-[rgba(100,80,45,0.2)]">
-                <div
-                  className="progress-fill h-full rounded-full"
-                  style={{ width: `${((stepIndex + 1) / totalSteps) * 100}%` }}
-                />
-              </div>
-            </div>
+      <div className="sheet-content">
+        <header className="sheet-header">
+          <div className="sheet-ornament" aria-hidden>
+            <span>◆</span>
           </div>
+          <h1 className="sheet-title">Character Sheet</h1>
+          <label className="mt-4 flex items-center justify-center gap-3">
+            <span className="sheet-field-label">Character name</span>
+            <input
+              ref={nameRef}
+              type="text"
+              value={characterName}
+              maxLength={64}
+              placeholder="Name your character"
+              onChange={(e) => setCharacterName(e.target.value)}
+              className="w-64 rounded-sm border border-current/40 bg-transparent px-3 py-1 text-center"
+            />
+          </label>
+        </header>
 
-          {/* Main layout */}
-          <div className="flex gap-6 items-start">
-            {/* ── Sidebar: path navigation ── */}
-            <div
-              className="relative w-40 shrink-0 rounded-sm border border-[rgba(100,80,45,0.3)] bg-[rgba(15,10,4,0.9)] p-4"
-              style={{
-                boxShadow:
-                  "0 4px 24px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.02)",
-              }}
+        <main id="main-content" className="sheet-main">
+          {dashboard.blocks.length === 0 ? (
+            <p className="sheet-empty">The ancient scrolls are loading...</p>
+          ) : (
+            // The grid only reads its widgets when it mounts: it gets the
+            // blocks of the config, and each card looks up its current content.
+            renderDashboard(dashboard.grafloria, dashboard.blocks, (block) => (
+              <BlockCard
+                block={blockById.get(block.id) ?? block}
+                nodes={nodes}
+                active={block.id === activeBlockId}
+                onOpen={() => setOpenBlock(block.id)}
+              />
+            ))
+          )}
+
+          <div className="mt-8 flex flex-col items-center gap-2">
+            <button
+              className="btn sheet-advance disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
+              onClick={forge}
+              disabled={!canForge || advancing}
+              title={canForge ? undefined : `To forge: ${missingParts.join(", ")}`}
             >
-              {/* Corner accents */}
-              <div className="absolute left-1.5 top-1.5 h-2.5 w-2.5 border-l border-t border-[rgba(160,120,48,0.35)]" />
-              <div className="absolute right-1.5 top-1.5 h-2.5 w-2.5 border-r border-t border-[rgba(160,120,48,0.35)]" />
-              <div className="absolute bottom-1.5 left-1.5 h-2.5 w-2.5 border-b border-l border-[rgba(160,120,48,0.35)]" />
-              <div className="absolute bottom-1.5 right-1.5 h-2.5 w-2.5 border-b border-r border-[rgba(160,120,48,0.35)]" />
-
-              <p className="font-cinzel mb-3 text-[9px] uppercase tracking-[2px] text-[#4a3820]">
-                Journey
-              </p>
-
-              <ul className="flex flex-col gap-1">
-                {currentPath.map((v, i) => {
-                  const isActive = v === currentNode;
-                  const isPast = currentPath.indexOf(v) < stepIndex;
-                  return (
-                    <li key={`path_${v}`}>
-                      <button
-                        onClick={() => setCurrentNode(v)}
-                        className={[
-                          "font-cinzel flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-[11px] tracking-wide transition-all duration-200",
-                          isActive
-                            ? "bg-[rgba(160,120,48,0.15)] text-[#c9a35a]"
-                            : isPast
-                              ? "text-[#6b5535] hover:text-[#8b7045]"
-                              : "text-[#3a2a10] cursor-not-allowed",
-                        ].join(" ")}
-                        disabled={!isPast && !isActive}
-                      >
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full shrink-0 ${isActive ? "bg-[#c9a35a] shadow-[0_0_6px_#c9a35a]" : isPast ? "bg-[#4a3820]" : "bg-[#1a1208]"}`}
-                        />
-                        {v}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-
-            {/* ── Main card ── */}
-            {(currentNode && nodes[currentNode] && (
-              <div
-                className="animate-fadein relative flex-1 rounded-sm border border-[rgba(100,80,45,0.35)] bg-[rgba(15,10,4,0.95)] p-6"
-                style={{
-                  boxShadow:
-                    "0 8px 40px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.02)",
-                }}
-              >
-                {/* Corner accents */}
-                <div className="absolute left-2 top-2 h-3 w-3 border-l border-t border-[rgba(160,120,48,0.35)]" />
-                <div className="absolute right-2 top-2 h-3 w-3 border-r border-t border-[rgba(160,120,48,0.35)]" />
-                <div className="absolute bottom-2 left-2 h-3 w-3 border-b border-l border-[rgba(160,120,48,0.35)]" />
-                <div className="absolute bottom-2 right-2 h-3 w-3 border-b border-r border-[rgba(160,120,48,0.35)]" />
-
-                {/* Section title */}
-                <div className="mb-6 flex items-center gap-3">
-                  <div className="h-px flex-1 bg-gradient-to-r from-[rgba(100,80,45,0.4)] to-transparent" />
-                  <h2 className="font-cinzel text-xs uppercase tracking-[3px] text-[#8b7045]">
-                    {currentNode}
-                  </h2>
-                  <div className="h-px flex-1 bg-gradient-to-l from-[rgba(100,80,45,0.4)] to-transparent" />
-                </div>
-
-                {/* Fields list */}
-                <ul className="flex flex-col gap-5 mb-8">
-                  {nodes[currentNode].component_types.map((v, i) => (
-                    <li key={`${currentNode}-data-select-${i}-${v.name}`}>
-                      {/* Field label */}
-                      <div className="mb-1.5 flex items-center gap-2">
-                        <span className="text-[rgba(160,120,48,0.5)] text-xs">
-                          ◆
-                        </span>
-                        <span className="font-cinzel text-[11px] uppercase tracking-widest text-[#6b5535]">
-                          {v.name}
-                        </span>
-                      </div>
-
-                      {/* Field component wrapper */}
-                      <div
-                        className="rounded-sm border  text-[rgba(260,220,200,0.5)] border-[rgba(100,80,45,0.2)] bg-[rgba(10,8,5,0.5)] p-3"
-                        style={{
-                          textShadow:
-                            "0 0 40px rgba(201,163,90,0.3), 0 2px 4px rgba(0,0,0,0.8)",
-                        }}
-                      >
-                        {(() => {
-                          const Component = TypeComponents[v.type];
-                          return (
-                            <Component
-                              component={nodes[currentNode].comp}
-                              setter={(comp) =>
-                                setNodes({
-                                  ...nodes,
-                                  [currentNode]: {
-                                    ...nodes[currentNode],
-                                    comp,
-                                  },
-                                })
-                              }
-                              type_interface={v}
-                            />
-                          );
-                        })()}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-
-                {/* Divider */}
-                <div className="mb-6 flex items-center gap-3">
-                  <div className="h-px flex-1 bg-[rgba(100,80,45,0.2)]" />
-                  <span className="text-[rgba(100,80,45,0.3)] text-xs">✦</span>
-                  <div className="h-px flex-1 bg-[rgba(100,80,45,0.2)]" />
-                </div>
-
-                {/* Action button */}
-                <div className="flex justify-end">
-                  {!nodes[currentNode].last ? (
-                    <button
-                      onClick={() => {
-                        getNextNode(
-                          nodes,
-                          currentNode,
-                          currentPath,
-                          setNodes,
-                          setCurrentNode,
-                          setCurrentPath,
-                        );
-                      }}
-                      className="gold-btn font-cinzel flex items-center gap-2 rounded-sm border border-[rgba(201,163,90,0.4)] px-6 py-2.5 text-[11px] font-bold uppercase tracking-[2px] text-[#1a1208]"
-                    >
-                      Continue Quest
-                      <span>→</span>
-                    </button>
-                  ) : (
-                    <button
-                      onClick={async () => {
-                        const character_id = await submitCharacter(
-                          id,
-                          "bob",
-                          currentPath,
-                          nodes,
-                        );
-
-                        router.push(`/characters/${character_id}`);
-                      }}
-                      className="gold-btn font-cinzel flex items-center gap-2 rounded-sm border border-[rgba(201,163,90,0.4)] px-6 py-2.5 text-[11px] font-bold uppercase tracking-[2px] text-[#1a1208]"
-                    >
-                      ⚔ Forge Character
-                    </button>
-                  )}
-                </div>
-              </div>
-            )) || (
-              <div className="flex flex-1 items-center justify-center py-20">
-                <p className="font-crimson animate-pulse text-sm italic text-[#3a2a10]">
-                  The ancient scrolls are loading...
-                </p>
-              </div>
+              Forge Character
+            </button>
+            {!canForge && blocks.length > 0 && (
+              <p className="text-sm opacity-70">To forge: {missingParts.join(", ")}</p>
             )}
           </div>
-        </div>
+        </main>
       </div>
-    </>
+
+      {modalBlock && (
+        <BlockModal
+          key={modalBlock.id}
+          block={modalBlock}
+          nodes={nodes}
+          currentNode={currentNode}
+          setNodeComp={setNodeComp}
+          onClose={() => setOpenBlock(null)}
+          onAdvance={advance}
+          advancing={advancing}
+          themeStyle={themeStyle}
+        />
+      )}
+    </div>
   );
 }
