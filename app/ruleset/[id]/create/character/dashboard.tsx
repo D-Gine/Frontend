@@ -28,15 +28,21 @@ export type Block = {
   description: string;
   nodes: string[];
   variant?: string;
+  inputs?: Record<string, unknown>;
 };
 
 export type Theme = {
-  colors?: {
+    colors?: {
     page?: string;
     panel?: string;
     accent?: string;
     text?: string;
     highlight?: string;
+    paper?: string;
+    ink?: string;
+    locked?: string;
+    gold?: string;
+    seal?: string;
   };
   fonts?: {
     body?: string;
@@ -58,6 +64,7 @@ export async function fetchDashboard(id: string): Promise<Dashboard> {
   if (!resp.ok) throw new Error(`dashboard: HTTP ${resp.status}`);
   const json = await resp.json();
   const body = json.body ?? json;
+  console.log(body);
   return {
     grafloria: body.grafloria ?? {},
     blocks: body.blocks ?? [],
@@ -186,6 +193,11 @@ export function themeOverrides(theme: Theme = {}): {
     "--sheet-bg-size": safeCss(b.size),
     "--sheet-bg-position": safeCss(b.position),
     "--sheet-image": image && `url("${image}")`,
+    "--ink": safeCss(c.ink),
+    "--sheet-paper": safeCss(c.paper),
+    "--sheet-locked": safeCss(c.locked),
+    "--sheet-gold": safeCss(c.gold),
+    "--seal": safeCss(c.seal),
   };
 
   const style = Object.fromEntries(
