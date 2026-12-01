@@ -1,44 +1,49 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import Dropdown from "../DropDown/Dropdown";
+import { getChooser } from "./choosers";
+import { resolveIcon } from "./choosers/icons";
+import { toOption } from "./choosers/types";
 import { useEnumOptions } from "./enum_options";
 import { TypedSetter } from "./typed_setter.type";
+import "./setters.css";
 
-export default function EnumSetter({
-  setter,
-  component,
-  type_interface,
-}: TypedSetter) {
+export default function EnumSetter({ setter, component, type_interface }: TypedSetter) {
   const { name, metadata } = type_interface;
   const params = useParams<{ id: string }>();
 
-  const staticValues: any[] | undefined = metadata.possible_values;
+  const staticValues: unknown[] | undefined = metadata.possible_values;
   const hasStatic = Array.isArray(staticValues) && staticValues.length > 0;
   const tags: string[] = Array.isArray(metadata.tags) ? metadata.tags : [];
 
-  const { options, loading, error } = useEnumOptions(
-    hasStatic ? undefined : params?.id,
-    tags,
-  );
-  const list = hasStatic ? staticValues! : options;
+  const { options, loading, error } = useEnumOptions(hasStatic ? undefined : params?.id, tags);
+  const list: unknown[] = hasStatic ? staticValues! : options;
+
+  const choices = list.map((raw) => {
+    const option = toOption(raw);
+    return { ...option, icon: resolveIcon(option, metadata.icons) };
+  });
+
+  const Chooser = getChooser(metadata.display);
 
   return (
-    <label className="flex flex-row justify-between gap-5 text-[rgba(250,220,150,0.5)]">
-      <p>
-        select <span className="font-bold">{type_interface.name}:</span>
-      </p>
-      <div className="flex w-full flex-col gap-1">
-        <Dropdown
-          current_value={component[name]}
-          value_list={list}
-          onChange={(v) => setter({ ...component, [name]: v })}
+    <div className="ts-field">
+      {choices.length > 0 ? (
+        <Chooser
+          options={choices}
+          value={component[name]}
+          onChange={(value) => setter({ ...component, [name]: value })}
+          label={name}
         />
-        {loading && <span className="text-xs italic">chargement…</span>}
-        {error && <span className="text-xs italic text-red-400">{error}</span>}
-      </div>
-
-      {/* TODO make a good custom component */}
-    </label>
+      ) : (
+        !loading && !error && <p className="ts-note">Aucune option disponible</p>
+      )}
+      {loading && <p className="ts-note">chargement…</p>}
+      {error && (
+        <p className="ts-note ts-note--error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

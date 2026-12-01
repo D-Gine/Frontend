@@ -1,57 +1,40 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { getListLayout } from "./lists";
 import { toInterface } from "./to_interface";
 import { TypedSetter } from "./typed_setter.type";
 import { useTypes } from "./type_cache";
 import { TypeComponents } from "./utils";
+import { withOverrides } from "./overrides";
+import "./setters.css";
 
-export default function ListSetter({
-  setter,
-  component,
-  type_interface,
-}: TypedSetter) {
+const hasValue = (v: unknown) => v !== undefined && v !== null && v !== "";
+
+export default function ListSetter({ setter, component, type_interface }: TypedSetter) {
   const { name, metadata } = type_interface;
   const params = useParams<{ id: string }>();
 
-  // The item type is either already resolved (metadata.nested) or referenced
-  // by id (metadata.item_type) and fetched from the API.
   const itemTypeId: string | undefined =
     typeof metadata.item_type === "string" ? metadata.item_type : undefined;
+  const fetchItem = !metadata.nested && !!itemTypeId;
   const { types, loading, error } = useTypes(
-    metadata.nested || !itemTypeId ? undefined : params?.id,
-    metadata.nested || !itemTypeId ? {} : { item: itemTypeId },
+    fetchItem ? params?.id : undefined,
+    fetchItem ? { item: itemTypeId } : {},
   );
+
   const itemType = types.item;
   const nested =
     metadata.nested ??
-    (itemType
-      ? toInterface(itemType, itemType.name ?? itemType.base, itemType.id)
-      : undefined);
+    (itemType ? toInterface(itemType, itemType.name ?? itemType.base, itemType.id) : undefined);
 
-  const current: any[] = Array.isArray(component[name]) ? component[name] : [];
-  // metadata.size (max_length) = fixed number of slots, otherwise the user adds
-  // and removes items.
-  const fixed: number | undefined = metadata.size;
-  const minLength: number = metadata.min_length ?? 1;
-  const count = fixed ?? Math.max(current.length, minLength, 1);
+  const current: unknown[] = Array.isArray(component[name]) ? component[name] : [];
+  const count: number = metadata.size ?? Math.max(current.length, metadata.min_length ?? 1, 1);
   const items = Array.from({ length: count }, (_, i) => current[i]);
-
-  function updateAt(index: number, value: any) {
-    const next = items.slice();
-    next[index] = value;
-    setter({ ...component, [name]: next });
-  }
-  function addItem() {
-    setter({ ...component, [name]: [...items, undefined] });
-  }
-  function removeAt(index: number) {
-    setter({ ...component, [name]: items.filter((_, i) => i !== index) });
-  }
 
   if (!nested) {
     return (
-      <p className="text-sm italic">
+      <p className="ts-note">
         {error ?? (loading ? "chargement…" : "Type des éléments inconnu")}
       </p>
     );
@@ -59,58 +42,39 @@ export default function ListSetter({
 
   const Component = TypeComponents[nested.type];
   if (!Component) {
-    return (
-      <p className="text-sm italic">Type non supporté : {String(nested.type)}</p>
-    );
+    return <p className="ts-note">Type non supporté : {String(nested.type)}</p>;
   }
 
-  const filled = items.filter((v) => v !== undefined && v !== "").length;
+  const itemInterface = withOverrides(
+  metadata.item_display
+    ? { ...nested, metadata: { ...nested.metadata, display: metadata.item_display } }
+    : nested,
+  metadata,
+  );
+
+  const updateAt = (index: number, value: unknown) => {
+    const next = items.slice();
+    next[index] = value;
+    setter({ ...component, [name]: next });
+  };
+
+  const renderItem = (value: unknown, index: number) => (
+    <Component
+      component={{ [nested.name]: value }}
+      setter={(data: Record<string, unknown>) => updateAt(index, data[nested.name])}
+      type_interface={itemInterface}
+    />
+  );
+
+  if (count === 1) return renderItem(items[0], 0);
+
+  const Layout = getListLayout(metadata.display);
   return (
-    <div className="flex w-full flex-col gap-3">
-      <p className="font-bold">
-        {name}
-        <span className="ml-2 italic opacity-70">
-          ({filled}/{count})
-        </span>
-      </p>
-      <ul className="flex flex-col gap-3">
-        {items.map((value, i) => (
-          <li
-            key={`list-${name}-${i}-${count}`}
-            className="flex items-center gap-3 rounded-sm border border-[rgba(100,80,45,0.3)] bg-[rgba(6,4,2,0.4)] p-3"
-          >
-            <span className="font-cinzel flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[rgba(160,120,48,0.5)] text-[11px] text-[#c9a35a]">
-              {i + 1}
-            </span>
-            <div className="min-w-0 flex-1">
-              <Component
-                component={{ [nested.name]: value }}
-                setter={(data: any) => updateAt(i, data[nested.name])}
-                type_interface={nested}
-              />
-            </div>
-            {fixed === undefined && count > minLength && (
-              <button
-                type="button"
-                onClick={() => removeAt(i)}
-                className="px-2 text-[#c9a35a] hover:text-[#e8d5a3]"
-                aria-label="remove item"
-              >
-                ✕
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-      {fixed === undefined && (
-        <button
-          type="button"
-          onClick={addItem}
-          className="ghost-btn self-start rounded-sm px-3 py-1 text-xs uppercase tracking-widest text-[#8b7045]"
-        >
-          + add item
-        </button>
-      )}
-    </div>
+    <Layout
+      name={name}
+      items={items}
+      filled={items.filter(hasValue).length}
+      renderItem={renderItem}
+    />
   );
 }
