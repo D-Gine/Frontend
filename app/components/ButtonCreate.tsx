@@ -1,14 +1,15 @@
-import Link from "next/link";
-
 interface ButtonCreateProps {
   textInput: string;
-  url: string;
+  type?: "button" | "submit" | "reset";
 }
 
-export default function ButtonCreate({ textInput, url }: ButtonCreateProps) {
+export default function ButtonCreate({
+  textInput,
+  type = "submit",
+}: ButtonCreateProps) {
   return (
-    <Link
-      href={url}
+    <button
+      type={type}
       className="btn-create font-cinzel text-[13px] uppercase tracking-[2px] whitespace-nowrap"
     >
       <span className="btn-create__icon" aria-hidden>
@@ -24,6 +25,6 @@ export default function ButtonCreate({ textInput, url }: ButtonCreateProps) {
         </svg>
       </span>
       {textInput}
-    </Link>
+    </button>
   );
 }

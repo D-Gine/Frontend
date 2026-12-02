@@ -399,9 +399,9 @@ function BlockModal({
 export default function CharacterCreation({
   params,
 }: {
-  params: Promise<{ id: string }>;
+    params: Promise<{ ruleset_id: string, character_id: string }>;
 }) {
-  const { id } = React.use(params);
+  const { ruleset_id, character_id } = React.use(params);
   const router = useRouter();
 
   const [dashboard, setDashboard] = useState<Dashboard>({
@@ -423,9 +423,9 @@ export default function CharacterCreation({
   );
 
   useEffect(() => {
-    if (!id) return;
+    if (!ruleset_id) return;
     let cancelled = false;
-    fetchDashboard(id)
+    fetchDashboard(ruleset_id)
       .then((d) => !cancelled && setDashboard(d))
       .catch((e) => {
         console.error(e);
@@ -434,14 +434,14 @@ export default function CharacterCreation({
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [ruleset_id]);
 
   useEffect(() => {
-    if (!id) return;
+    if (!ruleset_id) return;
     let cancelled = false;
     (async () => {
       try {
-        const resp = await fetch(`/api/${id}/first_node`);
+        const resp = await fetch(`/api/${ruleset_id}/first_node`);
         if (!resp.ok) {
           alert("failed to fetch first node");
           return;
@@ -463,7 +463,7 @@ export default function CharacterCreation({
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [ruleset_id]);
 
   // The blocks come from the sheet config, and each one lists every component
   // it can hold (via node.comp_id)
@@ -547,7 +547,7 @@ export default function CharacterCreation({
     setAdvancing(true);
     try {
       const ok = await getNextNode(
-        id,
+        ruleset_id,
         nodes,
         currentNode,
         currentPath,
@@ -579,7 +579,8 @@ export default function CharacterCreation({
     setAdvancing(true);
     try {
       const res = await submitCharacter(
-        id,
+        character_id,
+        ruleset_id,
         characterName.trim(),
         currentPath,
         nodes,

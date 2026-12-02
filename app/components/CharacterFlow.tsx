@@ -7,7 +7,7 @@ import {
   type NodeProps,
 } from "@grafloria/react";
 import { TypeComponents } from "@/components/TypedSetters/utils";
-import type { node, nodeList } from "@/app/ruleset/[id]/create/character/node_type"; // adapt path
+import type { node, nodeList } from "@/app/ruleset/[ruleset_id]/create/character/[character_id]/node_type"; // adapt path
 
 export const NODE_W = 520;
 export const NODE_GAP = 620;
