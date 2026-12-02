@@ -7,12 +7,19 @@ import { ValueText } from "@/components/TypedShower/ValueText";
 import { node, nodeList, adaptNode } from "./node_type";
 import { submitCharacter } from "./submit";
 import { getNextNode } from "./get_next_node";
-import { Block, Dashboard, fetchDashboard, renderDashboard, themeOverrides } from "./dashboard";
+import {
+  Block,
+  Dashboard,
+  fetchDashboard,
+  renderDashboard,
+  themeOverrides,
+} from "./dashboard";
 import "./sheet.css";
 
 const IMAGE_SRC = /^(https?:|\/|data:)/;
 
-const cx = (...classes: (string | false | undefined)[]) => classes.filter(Boolean).join(" ");
+const cx = (...classes: (string | false | undefined)[]) =>
+  classes.filter(Boolean).join(" ");
 
 function fmt(v: unknown): string {
   if (v === undefined || v === null || v === "") return "—";
@@ -68,6 +75,31 @@ function Logo({ src }: { src: string }) {
   );
 }
 
+function getNodesByComponent(nodes: nodeList, cid: string): [string, node][] {
+  return Object.entries(nodes).filter(
+    ([_, n]) => String(n.comp_id) === String(cid),
+  );
+}
+
+function getBlockNodes(
+  block: Block,
+  nodes: nodeList,
+): { nid: string; node: node; static: boolean }[] {
+  const seen = new Set<string>();
+  const result: { nid: string; node: node; static: boolean }[] = [];
+
+  for (const component of block.components ?? []) {
+    const entries = getNodesByComponent(nodes, component.id);
+    for (const [nid, n] of entries) {
+      if (!seen.has(nid)) {
+        seen.add(nid);
+        result.push({ nid, node: n, static: component.static });
+      }
+    }
+  }
+  return result;
+}
+
 function BlockCard({
   block,
   nodes,
@@ -79,12 +111,13 @@ function BlockCard({
   active: boolean;
   onOpen: () => void;
 }) {
-  const loaded = block.nodes.filter((nid) => nodes[nid]);
+  const loaded = getBlockNodes(block, nodes);
   const unlocked = loaded.length > 0;
-  const filled = loaded.filter((nid) => isFilled(nodes[nid])).length;
-  // A block with a single node only shows its value: the node name would just
-  // repeat the title.
-  const single = block.nodes.length === 1;
+
+  const filled = loaded.filter(({ node: n }) => isFilled(n)).length;
+  // A block with a single component/node only shows its value: the node name
+  // would just repeat the title.
+  const single = block.components.length === 1 && loaded.length === 1;
 
   return (
     <article
@@ -113,17 +146,19 @@ function BlockCard({
       {unlocked ? (
         <>
           <ul className="sheet-rows">
-            {loaded.map((nid) => (
+            {loaded.map(({ nid, node: n }) => (
               <li key={nid} className="sheet-row">
-                {!single && <span className="sheet-row-name">{nodes[nid].name}</span>}
+                {!single && (
+                  <span className="sheet-row-name">{n.name}</span>
+                )}
                 <span
                   className={cx(
                     "sheet-row-val",
                     single && "sheet-row-val--wrap",
-                    !isFilled(nodes[nid]) && "sheet-row-val--empty",
+                    !isFilled(n) && "sheet-row-val--empty",
                   )}
                 >
-                  <NodeValue n={nodes[nid]} stacked={single} />
+                  <NodeValue n={n} stacked={single} />
                 </span>
               </li>
             ))}
@@ -162,9 +197,15 @@ function NodeForm({
             <div className="sheet-field-label">{type.name}</div>
             <div className="sheet-field-body">
               {Component ? (
-                <Component component={n.comp} setter={onChange} type_interface={type} />
+                <Component
+                  component={n.comp}
+                  setter={onChange}
+                  type_interface={type}
+                />
               ) : (
-                <p className="text-sm italic">Unsupported type: {String(type.type)}</p>
+                <p className="text-sm italic">
+                  Unsupported type: {String(type.type)}
+                </p>
               )}
             </div>
           </div>
@@ -196,11 +237,14 @@ function BlockModal({
   advancing: boolean;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
-  const unlockedIds = block.nodes.filter((nid) => nodes[nid]);
+  const unlockedNodes = getBlockNodes(block, nodes);
+  const unlockedIds = unlockedNodes.map(({ nid }) => nid);
   const hasTabs = unlockedIds.length > 1;
 
   const [activeNid, setActiveNid] = useState<string | undefined>(() =>
-    currentNode && unlockedIds.includes(currentNode) ? currentNode : unlockedIds[0],
+    currentNode && unlockedIds.includes(currentNode)
+      ? currentNode
+      : unlockedIds[0],
   );
 
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -225,8 +269,9 @@ function BlockModal({
 
   // editing a step locks the following ones: the current node moves back
   useEffect(() => {
-    if (currentNode && block.nodes.includes(currentNode)) setActiveNid(currentNode);
-  }, [currentNode, block.nodes]);
+    if (currentNode && unlockedIds.includes(currentNode))
+      setActiveNid(currentNode);
+  }, [currentNode, unlockedIds]);
 
   const onTabKeys = (e: React.KeyboardEvent) => {
     const index = activeNid ? unlockedIds.indexOf(activeNid) : -1;
@@ -312,14 +357,23 @@ function BlockModal({
 
         <div
           id="sheet-tabpanel"
-          className={cx("sheet-modal-body", hasTabs && "sheet-modal-body--tabbed")}
+          className={cx(
+            "sheet-modal-body",
+            hasTabs && "sheet-modal-body--tabbed",
+          )}
           role={hasTabs ? "tabpanel" : undefined}
-          aria-labelledby={hasTabs && activeNid ? `tab-${activeNid}` : undefined}
+          aria-labelledby={
+            hasTabs && activeNid ? `tab-${activeNid}` : undefined
+          }
         >
           {n && activeNid && (
             <section key={activeNid}>
               {!hasTabs && <h3 className="sheet-node-title">{n.name}</h3>}
-              <NodeForm nid={activeNid} n={n} onChange={(comp) => setNodeComp(activeNid, comp)} />
+              <NodeForm
+                nid={activeNid}
+                n={n}
+                onChange={(comp) => setNodeComp(activeNid, comp)}
+              />
               {isCurrent && !n.last ? (
                 <button
                   className="btn sheet-advance"
@@ -350,7 +404,11 @@ export default function CharacterCreation({
   const { id } = React.use(params);
   const router = useRouter();
 
-  const [dashboard, setDashboard] = useState<Dashboard>({ grafloria: {}, blocks: [], theme: {} });
+  const [dashboard, setDashboard] = useState<Dashboard>({
+    grafloria: {},
+    blocks: [],
+    theme: {},
+  });
   const [nodes, setNodes] = useState<nodeList>({});
   const [currentNode, setCurrentNode] = useState<string | undefined>();
   const [currentPath, setCurrentPath] = useState<string[]>([]);
@@ -407,30 +465,60 @@ export default function CharacterCreation({
     };
   }, [id]);
 
-  // The blocks come from the sheet config, and each one lists every node it
-  // can hold
+  // The blocks come from the sheet config, and each one lists every component
+  // it can hold (via node.comp_id)
   const blocks = useMemo<Block[]>(() => {
-    const inBlock = new Set(dashboard.blocks.flatMap((b) => b.nodes));
-    const extra: Record<string, string[]> = {};
+    const knownCompIds = new Set(
+      dashboard.blocks.flatMap((b) =>
+        (b.components ?? []).map((c) => String(c.id)),
+      ),
+    );
+    const extra: Record<string, { static: boolean; id: string }[]> = {};
+
     currentPath.forEach((nid, i) => {
-      if (!nodes[nid] || inBlock.has(nid) || i === 0) return;
-      const previous = currentPath[i - 1];
-      const host = dashboard.blocks.find((b) => b.nodes.includes(previous))
-        ?? dashboard.blocks.find((b) => extra[b.id]?.includes(previous));
-      if (host) (extra[host.id] ??= []).push(nid);
-      else console.warn("Node in no block of the sheet:", nid);
+      const current = nodes[nid];
+      if (!current || i === 0) return;
+
+      const cid = String(current.comp_id);
+      if (knownCompIds.has(cid)) return;
+
+      const prevNode = nodes[currentPath[i - 1]];
+      const prevCid = prevNode ? String(prevNode.comp_id) : undefined;
+      if (!prevCid) return;
+
+      const host =
+        dashboard.blocks.find((b) =>
+          (b.components ?? []).some((c) => String(c.id) === prevCid),
+        ) ??
+        dashboard.blocks.find((b) =>
+          extra[b.id]?.some((c) => String(c.id) === prevCid),
+        );
+
+      if (host) {
+        (extra[host.id] ??= []).push({ static: false, id: cid });
+        knownCompIds.add(cid);
+      } else {
+        console.warn("Node component in no block of the sheet:", nid, cid);
+      }
     });
+
     if (Object.keys(extra).length === 0) return dashboard.blocks;
     return dashboard.blocks.map((b) =>
-      extra[b.id] ? { ...b, nodes: [...b.nodes, ...extra[b.id]] } : b,
+      extra[b.id]
+        ? { ...b, components: [...(b.components ?? []), ...extra[b.id]] }
+        : b,
     );
   }, [dashboard.blocks, currentPath, nodes]);
 
   const blockOfNode = useMemo(() => {
     const map: Record<string, string> = {};
-    for (const b of blocks) for (const nid of b.nodes) map[nid] = b.id;
+    for (const b of blocks) {
+      for (const { nid } of getBlockNodes(b, nodes)) {
+        map[nid] = b.id;
+      }
+    }
     return map;
-  }, [blocks]);
+  }, [blocks, nodes]);
 
   const activeBlockId = currentNode ? blockOfNode[currentNode] : undefined;
 
@@ -458,7 +546,15 @@ export default function CharacterCreation({
     if (!current || !currentNode || current.last || advancing) return;
     setAdvancing(true);
     try {
-      const ok = await getNextNode(id, nodes, currentNode, currentPath, setNodes, setCurrentNode, setCurrentPath);
+      const ok = await getNextNode(
+        id,
+        nodes,
+        currentNode,
+        currentPath,
+        setNodes,
+        setCurrentNode,
+        setCurrentPath,
+      );
       // The next step is unlocked, but it is up to the user to open it.
       if (ok) setOpenBlock(null);
     } finally {
@@ -468,10 +564,13 @@ export default function CharacterCreation({
 
   // The character can be forged once the path is over, every step is filled
   // and the character has a name.
-  const pathDone = currentPath.length > 0 && !!nodes[currentPath[currentPath.length - 1]]?.last;
+  const pathDone =
+    currentPath.length > 0 &&
+    !!nodes[currentPath[currentPath.length - 1]]?.last;
   const missingParts: string[] = [];
   if (!pathDone) missingParts.push("validate every step");
-  else if (!currentPath.every((nid) => nodes[nid] && isFilled(nodes[nid]))) missingParts.push("fill every step");
+  else if (!currentPath.every((nid) => nodes[nid] && isFilled(nodes[nid])))
+    missingParts.push("fill every step");
   if (!characterName.trim()) missingParts.push("name your character");
   const canForge = missingParts.length === 0;
 
@@ -479,7 +578,12 @@ export default function CharacterCreation({
     if (!canForge || advancing) return;
     setAdvancing(true);
     try {
-      const res = await submitCharacter(id, characterName.trim(), currentPath, nodes);
+      const res = await submitCharacter(
+        id,
+        characterName.trim(),
+        currentPath,
+        nodes,
+      );
       router.push(`/characters/${res.id}`);
     } catch (e) {
       console.error(e);
@@ -490,7 +594,10 @@ export default function CharacterCreation({
   };
 
   const modalBlock = blocks.find((b) => b.id === openBlock);
-  const blockById = useMemo(() => new Map(blocks.map((b) => [b.id, b])), [blocks]);
+  const blockById = useMemo(
+    () => new Map(blocks.map((b) => [b.id, b])),
+    [blocks],
+  );
 
   return (
     <div className="sheet-page page-min-h" style={themeStyle}>
@@ -537,12 +644,16 @@ export default function CharacterCreation({
               className="btn sheet-advance disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
               onClick={forge}
               disabled={!canForge || advancing}
-              title={canForge ? undefined : `To forge: ${missingParts.join(", ")}`}
+              title={
+                canForge ? undefined : `To forge: ${missingParts.join(", ")}`
+              }
             >
               Forge Character
             </button>
             {!canForge && blocks.length > 0 && (
-              <p className="text-sm opacity-70">To forge: {missingParts.join(", ")}</p>
+              <p className="text-sm opacity-70">
+                To forge: {missingParts.join(", ")}
+              </p>
             )}
           </div>
         </main>
