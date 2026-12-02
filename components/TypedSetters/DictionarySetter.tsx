@@ -31,10 +31,13 @@ function InterfaceDictionary({
   type_interface,
 }: TypedSetter) {
   const { name, metadata } = type_interface;
-  const params = useParams<{ id: string }>();
+  const params = useParams<{ id?: string; ruleset_id?: string }>();
+  const rulesetId = params?.ruleset_id ?? params?.id;
   const fields: Record<string, string> = metadata.interface;
-  const { types, loading, error } = useTypes(params?.id, fields);
+  const { types, loading, error } = useTypes(rulesetId, fields);
 
+  console.log("type_interface", type_interface)
+  console.log(types, loading, error)
   const current = component[name];
   const value: Record<string, any> =
     current && typeof current === "object" ? current : {};
@@ -51,17 +54,20 @@ function InterfaceDictionary({
       {loading && <span className="text-xs italic">chargement…</span>}
       {error && <span className="text-xs italic text-red-400">{error}</span>}
       {Object.keys(fields).map((field) => {
+        console.log("types", types)
         const fieldType = types[field];
         if (!fieldType) return null;
         const sub = toInterface(fieldType, field, fieldType.id);
         const Component = TypeComponents[sub.type];
         if (!Component) {
+          console.log("shit")
           return (
             <p key={field} className="text-sm italic">
               Type non supporté : {String(sub.type)} ({field})
             </p>
           );
         }
+        console.log("OK")
         return (
           <Component
             key={field}
@@ -104,7 +110,6 @@ function FreeDictionary({ setter, component, type_interface }: TypedSetter) {
       <p>
         fill <span className="font-bold">{name}</span>
       </p>
-
       {rows.map((row, i) => (
         <div key={i} className="flex flex-row items-center gap-2">
           <input
@@ -143,6 +148,7 @@ function FreeDictionary({ setter, component, type_interface }: TypedSetter) {
 
 export default function DictionarySetter(props: TypedSetter) {
   const iface = props.type_interface.metadata.interface;
+  console.log(iface)
   if (iface && typeof iface === "object" && Object.keys(iface).length > 0) {
     return <InterfaceDictionary {...props} />;
   }

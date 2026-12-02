@@ -12,14 +12,14 @@ export default function ListSetter({
   type_interface,
 }: TypedSetter) {
   const { name, metadata } = type_interface;
-  const params = useParams<{ id: string }>();
+  const params = useParams<{ ruleset_id: string }>();
 
   // The item type is either already resolved (metadata.nested) or referenced
   // by id (metadata.item_type) and fetched from the API.
   const itemTypeId: string | undefined =
     typeof metadata.item_type === "string" ? metadata.item_type : undefined;
   const { types, loading, error } = useTypes(
-    metadata.nested || !itemTypeId ? undefined : params?.id,
+    metadata.nested || !itemTypeId ? undefined : params?.ruleset_id,
     metadata.nested || !itemTypeId ? {} : { item: itemTypeId },
   );
   const itemType = types.item;

@@ -11,14 +11,14 @@ export default function EnumSetter({
   type_interface,
 }: TypedSetter) {
   const { name, metadata } = type_interface;
-  const params = useParams<{ id: string }>();
+  const params = useParams<{ ruleset_id: string }>();
 
   const staticValues: any[] | undefined = metadata.possible_values;
   const hasStatic = Array.isArray(staticValues) && staticValues.length > 0;
   const tags: string[] = Array.isArray(metadata.tags) ? metadata.tags : [];
 
   const { options, loading, error } = useEnumOptions(
-    hasStatic ? undefined : params?.id,
+    hasStatic ? undefined : params?.ruleset_id,
     tags,
   );
   const list = hasStatic ? staticValues! : options;
