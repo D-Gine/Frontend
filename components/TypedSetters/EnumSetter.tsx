@@ -16,7 +16,7 @@ export default function EnumSetter({ setter, component, type_interface }: TypedS
   const hasStatic = Array.isArray(staticValues) && staticValues.length > 0;
   const tags: string[] = Array.isArray(metadata.tags) ? metadata.tags : [];
 
-  const { options, loading, error } = useEnumOptions(hasStatic ? undefined : params?.id, tags);
+  const { options, loading, error } = useEnumOptions(hasStatic ? undefined : params?.ruleset_id, tags);
   const list: unknown[] = hasStatic ? staticValues! : options;
 
   const choices = list.map((raw) => {
