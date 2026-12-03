@@ -509,3 +509,23 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
   .sheet-active,
   .sheet-modal { animation: none; }
 }
+
+/* Why a step was refused by the rules of the ruleset. Sticky like the button
+   under it (16px margin + 48px button + 16px gap), so it is never hidden. */
+.sheet-step-error {
+  position: sticky;
+  bottom: 80px;
+  z-index: 1;
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid #a3262a;
+  background: #f4e1de;
+  color: #7d1d20;
+  font-size: 0.9rem;
+  white-space: pre-line;
+}
+
+/* values computed by the rules, not chosen by the player */
+.sheet-row--derived .sheet-row-name {
+  font-style: italic;
+}
