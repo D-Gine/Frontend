@@ -66,15 +66,47 @@ export default function ListSetter({ setter, component, type_interface }: TypedS
     />
   );
 
-  if (count === 1) return renderItem(items[0], 0);
+  // Lists without a fixed size (no max_length) can grow and shrink.
+  const variable = metadata.size === undefined;
+  const minLength: number = metadata.min_length ?? 1;
+  const controls = variable ? (
+    <div className="ts-list-actions" style={{ display: "flex", gap: "0.5rem", marginTop: "0.5rem" }}>
+      <button
+        type="button"
+        onClick={() => setter({ ...component, [name]: [...items, undefined] })}
+      >
+        + Ajouter
+      </button>
+      {items.length > minLength && (
+        <button
+          type="button"
+          onClick={() => setter({ ...component, [name]: items.slice(0, -1) })}
+        >
+          − Retirer le dernier
+        </button>
+      )}
+    </div>
+  ) : null;
+
+  if (count === 1) {
+    return (
+      <>
+        {renderItem(items[0], 0)}
+        {controls}
+      </>
+    );
+  }
 
   const Layout = getListLayout(metadata.display);
   return (
-    <Layout
-      name={name}
-      items={items}
-      filled={items.filter(hasValue).length}
-      renderItem={renderItem}
-    />
+    <>
+      <Layout
+        name={name}
+        items={items}
+        filled={items.filter(hasValue).length}
+        renderItem={renderItem}
+      />
+      {controls}
+    </>
   );
 }
