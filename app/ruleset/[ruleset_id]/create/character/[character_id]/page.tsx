@@ -6,6 +6,9 @@ import { TypeComponents } from "@/components/TypedSetters/utils";
 import { ValueText } from "@/components/TypedShower/ValueText";
 import { node, nodeList, adaptNode } from "./node_type";
 import { submitCharacter } from "./submit";
+import { Derived, previewDerived } from "./preview";
+import { toInterface } from "@/components/TypedSetters/to_interface";
+import { validateNode } from "./validate_node";
 import { getNextNode } from "./get_next_node";
 import {
   Block,
@@ -98,24 +101,36 @@ function getBlockNodes(
   return result;
 }
 
+// The values the rules computed for the components of a block.
+function getDerivedRows(block: Block, derived: Derived) {
+  return (block.components ?? []).flatMap((c) => {
+    const d = derived[c.id];
+    return d ? [{ id: c.id, name: d.name, value: d.value, iface: toInterface(d.type, d.name, c.id) }] : [];
+  });
+}
+
 function BlockCard({
   block,
   nodes,
+  derived,
   active,
   onOpen,
 }: {
   block: Block;
   nodes: nodeList;
+  derived: Derived;
   active: boolean;
   onOpen: () => void;
 }) {
   const loaded = getBlockNodes(block, nodes);
-  const unlocked = loaded.length > 0;
+  const derivedRows = getDerivedRows(block, derived);
+  const unlocked = loaded.length > 0 || derivedRows.length > 0;
 
   const filled = loaded.filter(({ node: n }) => isFilled(n)).length;
   // A block with a single component/node only shows its value: the node name
   // would just repeat the title.
-  const single = block.components.length === 1 && loaded.length === 1;
+  const single =
+    block.components.length === 1 && loaded.length + derivedRows.length === 1;
 
   return (
     <article
@@ -134,7 +149,7 @@ function BlockCard({
             <p className="sheet-block-desc">{block.description}</p>
           )}
         </div>
-        {unlocked && !single && (
+        {loaded.length > 0 && !single && (
           <span className="sheet-block-count">
             {filled}/{loaded.length}
           </span>
@@ -160,12 +175,27 @@ function BlockCard({
                 </span>
               </li>
             ))}
+            {derivedRows.map((row) => (
+              <li key={row.id} className="sheet-row sheet-row--derived">
+                {!single && <span className="sheet-row-name">{row.name}</span>}
+                <span className={cx("sheet-row-val", single && "sheet-row-val--wrap")}>
+                  <ValueText
+                    type={row.iface.type}
+                    metadata={row.iface.metadata}
+                    value={row.value}
+                    stacked={single}
+                  />
+                </span>
+              </li>
+            ))}
           </ul>
-          <button
-            className="sheet-block-open"
-            onClick={onOpen}
-            aria-label={`Edit ${block.name}`}
-          />
+          {loaded.length > 0 && (
+            <button
+              className="sheet-block-open"
+              onClick={onOpen}
+              aria-label={`Edit ${block.name}`}
+            />
+          )}
         </>
       ) : (
         <>
@@ -226,6 +256,8 @@ function BlockModal({
   setNodeComp,
   onClose,
   onAdvance,
+  onDone,
+  error,
   advancing,
   themeStyle,
 }: {
@@ -236,6 +268,8 @@ function BlockModal({
   setNodeComp: (nid: string, comp: node["comp"]) => void;
   onClose: () => void;
   onAdvance: () => void;
+  onDone: () => void;
+  error: string | null;
   advancing: boolean;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -377,6 +411,11 @@ function BlockModal({
                 inputs={block.inputs}
                 onChange={(comp) => setNodeComp(activeNid, comp)}
               />
+              {isCurrent && error && (
+                <p className="sheet-step-error" role="alert">
+                  {error}
+                </p>
+              )}
               {isCurrent && !n.last ? (
                 <button
                   className="btn sheet-advance"
@@ -386,7 +425,11 @@ function BlockModal({
                   Validate
                 </button>
               ) : (
-                <button className="btn sheet-advance" onClick={onClose}>
+                <button
+                  className="btn sheet-advance"
+                  onClick={isCurrent ? onDone : onClose}
+                  disabled={advancing || (isCurrent && !isFilled(n))}
+                >
                   {isCurrent ? "Done" : "Close"}
                 </button>
               )}
@@ -416,9 +459,14 @@ export default function CharacterCreation({
   const [currentNode, setCurrentNode] = useState<string | undefined>();
   const [currentPath, setCurrentPath] = useState<string[]>([]);
   const [openBlock, setOpenBlock] = useState<string | null>(null);
+  // Why the step being edited was refused by the rules of the ruleset.
+  const [stepError, setStepError] = useState<string | null>(null);
   const [advancing, setAdvancing] = useState(false);
   const [characterName, setCharacterName] = useState("");
   const nameRef = useRef<HTMLInputElement>(null);
+  // Values computed by the rules from the steps validated so far.
+  const [derived, setDerived] = useState<Derived>({});
+  const previewSeq = useRef(0);
 
   const { style: themeStyle, fontImport } = useMemo(
     () => themeOverrides(dashboard.theme),
@@ -528,6 +576,7 @@ export default function CharacterCreation({
   // Editing a step that is not the last one invalidates the steps after it:
   // they are locked again until this step is validated.
   const setNodeComp = (nid: string, comp: node["comp"]) => {
+    setStepError(null);
     const index = currentPath.indexOf(nid);
     if (index !== -1 && index < currentPath.length - 1) {
       const kept = currentPath.slice(0, index + 1);
@@ -544,11 +593,34 @@ export default function CharacterCreation({
     setNodes((prev) => ({ ...prev, [nid]: { ...prev[nid], comp } }));
   };
 
+  // Saves the validated steps as a draft and shows what the rules compute from
+  // them. Not awaited by the steps: an answer older than the last request is
+  // ignored.
+  const refreshDerived = (validatedPath: string[]) => {
+    const seq = ++previewSeq.current;
+    previewDerived(
+      ruleset_id,
+      character_id,
+      characterName.trim(),
+      validatedPath,
+      nodes,
+    ).then((d) => {
+      if (d && seq === previewSeq.current) setDerived(d);
+    });
+  };
+
   const advance = async () => {
     const current = currentNode ? nodes[currentNode] : undefined;
     if (!current || !currentNode || current.last || advancing) return;
     setAdvancing(true);
     try {
+      const refused = await validateNode(ruleset_id, currentNode, nodes, currentPath);
+      if (refused) {
+        setStepError(refused);
+        return;
+      }
+      setStepError(null);
+      refreshDerived(currentPath.slice(0, currentPath.indexOf(currentNode) + 1));
       const ok = await getNextNode(
         ruleset_id,
         nodes,
@@ -560,6 +632,24 @@ export default function CharacterCreation({
       );
       // The next step is unlocked, but it is up to the user to open it.
       if (ok) setOpenBlock(null);
+    } finally {
+      setAdvancing(false);
+    }
+  };
+
+  // The last step has no next one: it is checked, then its modal closes.
+  const finish = async () => {
+    if (!currentNode || advancing) return;
+    setAdvancing(true);
+    try {
+      const refused = await validateNode(ruleset_id, currentNode, nodes, currentPath);
+      if (refused) {
+        setStepError(refused);
+        return;
+      }
+      setStepError(null);
+      refreshDerived(currentPath);
+      setOpenBlock(null);
     } finally {
       setAdvancing(false);
     }
@@ -637,8 +727,12 @@ export default function CharacterCreation({
               <BlockCard
                 block={blockById.get(block.id) ?? block}
                 nodes={nodes}
+                derived={derived}
                 active={block.id === activeBlockId}
-                onOpen={() => setOpenBlock(block.id)}
+                onOpen={() => {
+                  setStepError(null);
+                  setOpenBlock(block.id);
+                }}
               />
             ))
           )}
@@ -672,6 +766,8 @@ export default function CharacterCreation({
           setNodeComp={setNodeComp}
           onClose={() => setOpenBlock(null)}
           onAdvance={advance}
+          onDone={finish}
+          error={stepError}
           advancing={advancing}
           themeStyle={themeStyle}
         />
