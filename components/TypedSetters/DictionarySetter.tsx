@@ -14,10 +14,13 @@ type Row = { key: string; value: string };
 
 function InterfaceDictionary({ setter, component, type_interface }: TypedSetter) {
   const { name, metadata } = type_interface;
-  const params = useParams<{ id: string }>();
+  const params = useParams<{ id?: string; ruleset_id?: string }>();
+  const rulesetId = params?.ruleset_id ?? params?.id;
   const fields: Record<string, string> = metadata.interface;
-  const { types, loading, error } = useTypes(params?.id, fields);
-  
+  const { types, loading, error } = useTypes(rulesetId, fields);
+
+  console.log("type_interface", type_interface)
+  console.log(types, loading, error)
   const current = component[name];
   const value: Record<string, unknown> = current && typeof current === "object" ? current : {};
 
@@ -37,10 +40,20 @@ function InterfaceDictionary({ setter, component, type_interface }: TypedSetter)
         </p>
       )}
       {Object.keys(fields).map((field) => {
+        console.log("types", types)
         const fieldType = types[field];
         if (!fieldType) return null;
         const sub = withOverrides(toInterface(fieldType, field, fieldType.id), metadata, field);
         const Component = TypeComponents[sub.type];
+        if (!Component) {
+          console.log("shit")
+          return (
+            <p key={field} className="text-sm italic">
+              Type non supporté : {String(sub.type)} ({field})
+            </p>
+          );
+        }
+        console.log("OK")
         return (
           <div key={field} className="ts-subfield">
             <span className="ts-subfield-label">{field}</span>
@@ -120,6 +133,7 @@ function FreeDictionary({ setter, component, type_interface }: TypedSetter) {
 
 export default function DictionarySetter(props: TypedSetter) {
   const iface = props.type_interface.metadata.interface;
+  console.log(iface)
   if (iface && typeof iface === "object" && Object.keys(iface).length > 0) {
     return <InterfaceDictionary {...props} />;
   }

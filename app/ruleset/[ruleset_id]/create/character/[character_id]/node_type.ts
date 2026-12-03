@@ -3,6 +3,7 @@ import { toInterface } from "@/components/TypedSetters/to_interface";
 
 export interface node {
   id?: string;
+  type_id: string;
   comp_id: string;
   name: string;
   last: boolean;
@@ -22,7 +23,8 @@ export function adaptNode(res: any): { id: string; node: node } | null {
   return {
     id: data.node_id,
     node: {
-      comp_id: t.id,
+      type_id: t.id,
+      comp_id: data.template_id,
       name: data.name ?? t.name ?? t.base ?? "Step",
       last: data.final === true,
       comp: {},

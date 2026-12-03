@@ -13,14 +13,14 @@ const hasValue = (v: unknown) => v !== undefined && v !== null && v !== "";
 
 export default function ListSetter({ setter, component, type_interface }: TypedSetter) {
   const { name, metadata } = type_interface;
-  const params = useParams<{ id: string }>();
+  const params = useParams<{ ruleset_id: string }>();
 
   const itemTypeId: string | undefined =
     typeof metadata.item_type === "string" ? metadata.item_type : undefined;
   const fetchItem = !metadata.nested && !!itemTypeId;
   const { types, loading, error } = useTypes(
-    fetchItem ? params?.id : undefined,
-    fetchItem ? { item: itemTypeId } : {},
+    metadata.nested || !itemTypeId ? undefined : params?.ruleset_id,
+    metadata.nested || !itemTypeId ? {} : { item: itemTypeId },
   );
 
   const itemType = types.item;

@@ -10,7 +10,7 @@ import "./setters.css";
 
 export default function EnumSetter({ setter, component, type_interface }: TypedSetter) {
   const { name, metadata } = type_interface;
-  const params = useParams<{ id: string }>();
+  const params = useParams<{ ruleset_id: string }>();
 
   const staticValues: unknown[] | undefined = metadata.possible_values;
   const hasStatic = Array.isArray(staticValues) && staticValues.length > 0;
