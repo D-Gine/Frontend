@@ -202,7 +202,7 @@ function NodeForm({
                 <Component
                   component={n.comp}
                   setter={onChange}
-                  type_interface={type}
+                  type_interface={field}
                 />
               ) : (
                 <p className="text-sm italic">
