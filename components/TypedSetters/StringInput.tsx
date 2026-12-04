@@ -2,16 +2,30 @@
 
 import { useId } from "react";
 import { TypedSetter } from "./typed_setter.type";
+import { useTypeValidation } from "./use_type_validation";
 import "./setters.css";
 
-// Text field. When the metadata holds `suggestions` they are offered as the
+// Text field. When the restrictions hold `suggestions` they are offered as the
 // player types, but any text can be written.
-export default function StringSetter({ setter, component, type_interface }: TypedSetter) {
-  const { name, metadata } = type_interface;
+export default function StringSetter({
+  setter,
+  component,
+  type_interface,
+  components,
+  skipValidation,
+}: TypedSetter) {
+  const { base, restrictions = {} } = type_interface;
+  const name = type_interface.name ?? base;
   const listId = useId();
-  const suggestions: string[] = Array.isArray(metadata.suggestions)
-    ? metadata.suggestions
+  const suggestions: string[] = Array.isArray(restrictions.suggestions)
+    ? restrictions.suggestions
     : [];
+  const validationError = useTypeValidation(
+    type_interface.type_id,
+    component[name],
+    components,
+    skipValidation,
+  );
   return (
     <>
       <input
@@ -20,7 +34,7 @@ export default function StringSetter({ setter, component, type_interface }: Type
         aria-label={name}
         placeholder="—"
         value={component[name] ?? ""}
-        maxLength={metadata.max ?? metadata.max_length}
+        maxLength={restrictions.max ?? restrictions.max_length}
         list={suggestions.length > 0 ? listId : undefined}
         onChange={(e) => setter({ ...component, [name]: e.target.value })}
       />
@@ -30,6 +44,11 @@ export default function StringSetter({ setter, component, type_interface }: Type
             <option key={text} value={text} />
           ))}
         </datalist>
+      )}
+      {validationError && (
+        <p className="ts-note ts-note--error" role="alert">
+          {validationError}
+        </p>
       )}
     </>
   );

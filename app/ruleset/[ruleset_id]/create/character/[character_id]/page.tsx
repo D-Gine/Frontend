@@ -4,11 +4,11 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { TypeComponents } from "@/components/TypedSetters/utils";
 import { ValueText } from "@/components/TypedShower/ValueText";
-import { node, nodeList, adaptNode } from "./node_type";
+import { type as TypeShape } from "@/components/TypedSetters/typed_setter.type";
+import { node, nodeList, adaptNode, nodesToComponentMap } from "./node_type";
 import { submitCharacter } from "./submit";
 import { Derived, previewDerived } from "./preview";
 import { FIELD_DEFAULTS, fieldSuggestions } from "./field_defaults";
-import { toInterface } from "@/components/TypedSetters/to_interface";
 import { validateNode } from "./validate_node";
 import { getNextNode } from "./get_next_node";
 import {
@@ -43,9 +43,11 @@ function NodeValue({ n, stacked }: { n: node; stacked?: boolean }) {
     const t = types[0];
     return (
       <ValueText
-        type={t.type}
-        metadata={t.metadata}
-        value={n.comp[t.name]}
+        type={t.base}
+        metadata={t.restrictions}
+        options={t.options}
+        item={t.item}
+        value={n.comp[t.name ?? t.base ?? "Value"]}
         stacked={stacked}
       />
     );
@@ -106,7 +108,7 @@ function getBlockNodes(
 function getDerivedRows(block: Block, derived: Derived) {
   return (block.components ?? []).flatMap((c) => {
     const d = derived[c.id];
-    return d ? [{ id: c.id, name: d.name, value: d.value, iface: toInterface(d.type, d.name, c.id) }] : [];
+    return d ? [{ id: c.id, name: d.name, value: d.value, type: (d.type ?? {}) as Partial<TypeShape> }] : [];
   });
 }
 
@@ -182,8 +184,10 @@ function BlockCard({
                 {!single && <span className="sheet-row-name">{row.name}</span>}
                 <span className={cx("sheet-row-val", single && "sheet-row-val--wrap")}>
                   <ValueText
-                    type={row.iface.type}
-                    metadata={row.iface.metadata}
+                    type={row.type.base ?? "string"}
+                    metadata={row.type.restrictions}
+                    options={row.type.options}
+                    item={row.type.item}
                     value={row.value}
                     stacked={single}
                   />
@@ -213,32 +217,37 @@ function NodeForm({
   nid,
   n,
   inputs,
+  components,
   onChange,
 }: {
   nid: string;
   n: node;
   inputs?: Record<string, unknown>;
+  components: Record<string, unknown>;
   onChange: (comp: node["comp"]) => void;
 }) {
-  console.log("inputs du bloc", inputs);
   return (
     <>
       {n.component_types.map((type, i) => {
-        const Component = TypeComponents[type.type];
-        const field = inputs ? { ...type, metadata: { ...type.metadata, ...inputs } } : type;
+        const Component = TypeComponents[type.base];
+        const field = inputs
+          ? { ...type, restrictions: { ...type.restrictions, ...inputs } }
+          : type;
+        const fieldName = type.name ?? type.base;
         return (
-          <div key={`${nid}-${i}-${type.name}`} className="sheet-field">
-            {type.name !== type.type && <div className="sheet-field-label">{type.name}</div>}
+          <div key={`${nid}-${i}-${fieldName}`} className="sheet-field">
+            {fieldName !== type.base && <div className="sheet-field-label">{fieldName}</div>}
             <div className="sheet-field-body">
               {Component ? (
                 <Component
                   component={n.comp}
                   setter={onChange}
                   type_interface={field}
+                  components={components}
                 />
               ) : (
                 <p className="text-sm italic">
-                  Unsupported type: {String(type.type)}
+                  Unsupported type: {String(type.base)}
                 </p>
               )}
             </div>
@@ -345,11 +354,13 @@ function BlockModal({
     return {
       ...n,
       component_types: [
-        { ...first, metadata: { ...first.metadata, suggestions } },
+        { ...first, restrictions: { ...first.restrictions, suggestions } },
         ...rest,
       ],
     };
   })();
+
+  const componentsMap = useMemo(() => nodesToComponentMap(nodes), [nodes]);
 
   if (!host) return null;
 
@@ -432,6 +443,7 @@ function BlockModal({
                 nid={activeNid}
                 n={formNode ?? n}
                 inputs={block.inputs}
+                components={componentsMap}
                 onChange={(comp) => setNodeComp(activeNid, comp)}
               />
               {(isCurrent || isFree) && error && (

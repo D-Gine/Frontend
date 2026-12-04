@@ -9,6 +9,8 @@ function findByName(deep: Record<string, Settings> | undefined, name?: string) {
   return match ? deep[match] : undefined;
 }
 
+// The restrictions of a parent type can carry display settings for its
+// children (`deep`, `fields`, `item`): they are merged into the child.
 export function withOverrides(child: type, parent: Settings, key?: string): type {
   const deep = parent.deep as Record<string, Settings> | undefined;
   const fields = parent.fields as Record<string, Settings> | undefined;
@@ -18,6 +20,6 @@ export function withOverrides(child: type, parent: Settings, key?: string): type
   if (!deep && !specific) return child;
   return {
     ...child,
-    metadata: { ...child.metadata, ...(deep && { deep }), ...byName, ...specific },
+    restrictions: { ...child.restrictions, ...(deep && { deep }), ...byName, ...specific },
   };
 }

@@ -3,24 +3,35 @@
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
-import { toInterface } from "./to_interface";
 import { TypedSetter } from "./typed_setter.type";
 import { useTypes } from "./type_cache";
 import { TypeComponents } from "./utils";
 import { withOverrides } from "./overrides";
+import { useTypeValidation } from "./use_type_validation";
 import "./setters.css";
 
 type Row = { key: string; value: string };
 
-function InterfaceDictionary({ setter, component, type_interface }: TypedSetter) {
-  const { name, metadata } = type_interface;
+function InterfaceDictionary({
+  setter,
+  component,
+  type_interface,
+  components,
+  skipValidation,
+}: TypedSetter) {
+  const { base, restrictions = {} } = type_interface;
+  const name = type_interface.name ?? base;
   const params = useParams<{ id?: string; ruleset_id?: string }>();
   const rulesetId = params?.ruleset_id ?? params?.id;
-  const fields: Record<string, string> = metadata.interface;
+  const fields: Record<string, string> = restrictions.interface;
   const { types, loading, error } = useTypes(rulesetId, fields);
+  const validationError = useTypeValidation(
+    type_interface.type_id,
+    component[name],
+    components,
+    skipValidation,
+  );
 
-  console.log("type_interface", type_interface)
-  console.log(types, loading, error)
   const current = component[name];
   const value: Record<string, unknown> = current && typeof current === "object" ? current : {};
 
@@ -32,7 +43,7 @@ function InterfaceDictionary({ setter, component, type_interface }: TypedSetter)
   }
 
   return (
-    <div className={metadata.display === "grid" ? "ts-dict ts-dict--grid" : "ts-dict"}>
+    <div className={restrictions.display === "grid" ? "ts-dict ts-dict--grid" : "ts-dict"}>
       {loading && <p className="ts-note">chargement…</p>}
       {error && (
         <p className="ts-note ts-note--error" role="alert">
@@ -40,20 +51,10 @@ function InterfaceDictionary({ setter, component, type_interface }: TypedSetter)
         </p>
       )}
       {Object.keys(fields).map((field) => {
-        console.log("types", types)
         const fieldType = types[field];
         if (!fieldType) return null;
-        const sub = withOverrides(toInterface(fieldType, field, fieldType.id), metadata, field);
-        const Component = TypeComponents[sub.type];
-        if (!Component) {
-          console.log("shit")
-          return (
-            <p key={field} className="text-sm italic">
-              Type non supporté : {String(sub.type)} ({field})
-            </p>
-          );
-        }
-        console.log("OK")
+        const sub = withOverrides({ ...fieldType, name: field }, restrictions, field);
+        const Component = TypeComponents[sub.base];
         return (
           <div key={field} className="ts-subfield">
             <span className="ts-subfield-label">{field}</span>
@@ -62,19 +63,37 @@ function InterfaceDictionary({ setter, component, type_interface }: TypedSetter)
                 component={{ [field]: value[field] }}
                 setter={(data: Record<string, unknown>) => setField(field, data[field])}
                 type_interface={sub}
+                components={components}
               />
             ) : (
-              <p className="ts-note">Type non supporté : {String(sub.type)}</p>
+              <p className="ts-note">Type non supporté : {String(sub.base)}</p>
             )}
           </div>
         );
       })}
+      {validationError && (
+        <p className="ts-note ts-note--error" role="alert">
+          {validationError}
+        </p>
+      )}
     </div>
   );
 }
 
-function FreeDictionary({ setter, component, type_interface }: TypedSetter) {
-  const { name } = type_interface;
+function FreeDictionary({
+  setter,
+  component,
+  type_interface,
+  components,
+  skipValidation,
+}: TypedSetter) {
+  const name = type_interface.name ?? type_interface.base;
+  const validationError = useTypeValidation(
+    type_interface.type_id,
+    component[name],
+    components,
+    skipValidation,
+  );
   const [rows, setRows] = useState<Row[]>(() =>
     Object.entries(component[name] ?? {}).map(([key, value]) => ({ key, value: String(value) })),
   );
@@ -127,13 +146,17 @@ function FreeDictionary({ setter, component, type_interface }: TypedSetter) {
         <Plus size={16} aria-hidden />
         Ajouter
       </button>
+      {validationError && (
+        <p className="ts-note ts-note--error" role="alert">
+          {validationError}
+        </p>
+      )}
     </div>
   );
 }
 
 export default function DictionarySetter(props: TypedSetter) {
-  const iface = props.type_interface.metadata.interface;
-  console.log(iface)
+  const iface = props.type_interface.restrictions?.interface;
   if (iface && typeof iface === "object" && Object.keys(iface).length > 0) {
     return <InterfaceDictionary {...props} />;
   }

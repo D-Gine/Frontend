@@ -6,7 +6,6 @@ export async function POST(
   { params }: { params: Promise<{ id: string; nodeId: string }> },
 ) {
   const body = await req.text()
-  console.log(body)
   const { id, nodeId } = await params;
   const r = await fetch(`${API_URL}/api/${id}/character/get_next_node/${nodeId}`, {
     method: "POST",

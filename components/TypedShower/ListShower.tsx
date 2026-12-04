@@ -7,7 +7,7 @@ import { TypeComponents } from "./utils";
 export function ListShower(data: value) {
   const nested = useListItemType(data.metadata);
   const items: any[] = Array.isArray(data.value) ? data.value : [];
-  const Comp = nested ? TypeComponents[nested.type] : undefined;
+  const Comp = nested ? TypeComponents[nested.base] : undefined;
   return (
     <div>
       <label className="font-bold">{data.keyname}</label>
@@ -18,8 +18,8 @@ export function ListShower(data: value) {
               <Comp
                 keyname={`${data.keyname} n°${index}`}
                 value={elem}
-                metadata={nested.metadata}
-                type={nested.type}
+                metadata={nested.restrictions}
+                type={nested.base}
               />
             ) : (
               <span>{String(elem ?? "—")}</span>

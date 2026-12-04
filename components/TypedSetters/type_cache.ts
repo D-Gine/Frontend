@@ -3,10 +3,9 @@
 import { useEffect, useState } from "react";
 
 // Shape returned by GET /api/:ruleset_id/type/:id.
-// Note: `id` is the id of the root base type (same as the `type` of a node),
-// so the cache is keyed by the id that was requested, not by this field.
 export interface ApiType {
-  id: string;
+  type_id: string;
+  base_type_id: string;
   name: string;
   base: string;
   // eslint-disable-next-line
