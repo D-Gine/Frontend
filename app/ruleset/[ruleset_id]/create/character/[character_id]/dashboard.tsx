@@ -43,6 +43,8 @@ export type Block = {
   // Step of a block that depends on nothing: the front opens it from the start,
   // outside of the creation path (what the API gives for a node).
   free?: {
+    // the character cannot be forged until this step is filled
+    required?: boolean;
     node_id: string;
     template_id: string;
     name: string;
