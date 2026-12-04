@@ -51,9 +51,6 @@ export async function getNextNode(
 
     const res = await resp.json();
     const adapted = adaptNode(res);
-    console.log(
-      `node id: ${adapted?.id} -> component id: ${adapted?.node.comp_id}`,
-    );
 
     if (!adapted) {
       setNodes({

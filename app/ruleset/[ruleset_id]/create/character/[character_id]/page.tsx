@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { TypeComponents } from "@/components/TypedSetters/utils";
 import { ValueText } from "@/components/TypedShower/ValueText";
-import { node, nodeList, adaptNode } from "./node_type";
+import { node, nodeList, adaptNode, nodesToComponentMap } from "./node_type";
 import { submitCharacter } from "./submit";
 import { getNextNode } from "./get_next_node";
 import {
@@ -41,9 +41,9 @@ function NodeValue({ n, stacked }: { n: node; stacked?: boolean }) {
     const t = types[0];
     return (
       <ValueText
-        type={t.type}
-        metadata={t.metadata}
-        value={n.comp[t.name]}
+        type={t.base}
+        metadata={t.restrictions}
+        value={n.comp[t.name ?? t.base ?? "Value"]}
         stacked={stacked}
       />
     );
@@ -182,29 +182,32 @@ function BlockCard({
 function NodeForm({
   nid,
   n,
+  components,
   onChange,
 }: {
   nid: string;
   n: node;
+  components: Record<string, unknown>;
   onChange: (comp: node["comp"]) => void;
 }) {
   return (
     <>
       {n.component_types.map((type, i) => {
-        const Component = TypeComponents[type.type];
+        const Component = TypeComponents[type.base];
         return (
           <div key={`${nid}-${i}-${type.name}`} className="sheet-field">
-            <div className="sheet-field-label">{type.name}</div>
+            <div className="sheet-field-label">{type.name ?? type.base}</div>
             <div className="sheet-field-body">
               {Component ? (
                 <Component
                   component={n.comp}
                   setter={onChange}
                   type_interface={type}
+                  components={components}
                 />
               ) : (
                 <p className="text-sm italic">
-                  Unsupported type: {String(type.type)}
+                  Unsupported type: {String(type.base)}
                 </p>
               )}
             </div>
@@ -372,6 +375,7 @@ function BlockModal({
               <NodeForm
                 nid={activeNid}
                 n={n}
+                components={nodesToComponentMap(nodes)}
                 onChange={(comp) => setNodeComp(activeNid, comp)}
               />
               {isCurrent && !n.last ? (

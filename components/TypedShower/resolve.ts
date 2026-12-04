@@ -3,7 +3,6 @@
 
 import { useParams } from "next/navigation";
 import { useEnumOptions } from "../TypedSetters/enum_options";
-import { toInterface } from "../TypedSetters/to_interface";
 import { useTypes } from "../TypedSetters/type_cache";
 import { type } from "../TypedSetters/typed_setter.type";
 
@@ -39,7 +38,7 @@ export function useListItemType(metadata: Meta): type | undefined {
   );
   if (metadata.nested) return metadata.nested;
   const item = types.item;
-  return item ? toInterface(item, item.name ?? item.base, item.id) : undefined;
+  return item;
 }
 
 export function hasInterface(metadata: Meta): boolean {
@@ -62,5 +61,5 @@ export function useInterfaceFields(
   const { types } = useTypes(params?.ruleset_id, fields);
   return Object.keys(fields)
     .filter((f) => types[f])
-    .map((f) => ({ field: f, iface: toInterface(types[f], f, types[f].id) }));
+    .map((f) => ({ field: f, iface: { ...types[f], name: f } }));
 }

@@ -1,39 +1,41 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { toInterface } from "./to_interface";
 import { TypedSetter } from "./typed_setter.type";
 import { useTypes } from "./type_cache";
 import { TypeComponents } from "./utils";
+import { useTypeValidation } from "./use_type_validation";
 
 export default function ListSetter({
   setter,
   component,
   type_interface,
+  components,
 }: TypedSetter) {
-  const { name, metadata } = type_interface;
+  const { base, restrictions = {}, item } = type_interface;
+  const name = type_interface.name ?? base;
   const params = useParams<{ ruleset_id: string }>();
-
-  // The item type is either already resolved (metadata.nested) or referenced
-  // by id (metadata.item_type) and fetched from the API.
-  const itemTypeId: string | undefined =
-    typeof metadata.item_type === "string" ? metadata.item_type : undefined;
-  const { types, loading, error } = useTypes(
-    metadata.nested || !itemTypeId ? undefined : params?.ruleset_id,
-    metadata.nested || !itemTypeId ? {} : { item: itemTypeId },
+  const validationError = useTypeValidation(
+    type_interface.type_id,
+    component[name],
+    components,
   );
-  const itemType = types.item;
-  const nested =
-    metadata.nested ??
-    (itemType
-      ? toInterface(itemType, itemType.name ?? itemType.base, itemType.id)
-      : undefined);
+
+  // The item type is either already resolved (type_interface.item) or referenced
+  // by id (restrictions.type) and fetched from the API.
+  const itemTypeId: string | undefined =
+    typeof restrictions.type === "string" ? restrictions.type : undefined;
+  const { types, loading, error } = useTypes(
+    item || !itemTypeId ? undefined : params?.ruleset_id,
+    item || !itemTypeId ? {} : { item: itemTypeId },
+  );
+  const nested = item ?? types.item;
 
   const current: any[] = Array.isArray(component[name]) ? component[name] : [];
-  // metadata.size (max_length) = fixed number of slots, otherwise the user adds
+  // restrictions.max_length = fixed number of slots, otherwise the user adds
   // and removes items.
-  const fixed: number | undefined = metadata.size;
-  const minLength: number = metadata.min_length ?? 1;
+  const fixed: number | undefined = restrictions.max_length;
+  const minLength: number = restrictions.min_length ?? 1;
   const count = fixed ?? Math.max(current.length, minLength, 1);
   const items = Array.from({ length: count }, (_, i) => current[i]);
 
@@ -57,10 +59,10 @@ export default function ListSetter({
     );
   }
 
-  const Component = TypeComponents[nested.type];
+  const Component = TypeComponents[nested.base];
   if (!Component) {
     return (
-      <p className="text-sm italic">Type non supporté : {String(nested.type)}</p>
+      <p className="text-sm italic">Type non supporté : {String(nested.base)}</p>
     );
   }
 
@@ -84,9 +86,13 @@ export default function ListSetter({
             </span>
             <div className="min-w-0 flex-1">
               <Component
-                component={{ [nested.name]: value }}
-                setter={(data: any) => updateAt(i, data[nested.name])}
+                component={{ [nested.name ?? nested.base]: value }}
+                setter={(data: any) =>
+                  updateAt(i, data[nested.name ?? nested.base])
+                }
                 type_interface={nested}
+                components={components}
+                skipValidation
               />
             </div>
             {fixed === undefined && count > minLength && (
@@ -110,6 +116,9 @@ export default function ListSetter({
         >
           + add item
         </button>
+      )}
+      {validationError && (
+        <span className="text-xs italic text-red-400">{validationError}</span>
       )}
     </div>
   );

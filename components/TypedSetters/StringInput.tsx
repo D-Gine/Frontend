@@ -1,14 +1,28 @@
+"use client";
+
 import { TypedSetter } from "./typed_setter.type";
+import { useTypeValidation } from "./use_type_validation";
 
 export default function StringSetter({
   setter,
   component,
   type_interface,
+  components,
+  skipValidation,
 }: TypedSetter) {
+  const fieldName = type_interface.name ?? type_interface.base;
+  const validationError = useTypeValidation(
+    type_interface.type_id,
+    component[fieldName],
+    components,
+    skipValidation,
+  );
+
   return (
-    <label className="flex flex-row justify-between text-[rgba(250,220,150,0.5)]">
+    <div className="flex flex-col gap-1">
+      <label className="flex flex-row justify-between text-[rgba(250,220,150,0.5)]">
       <p className="mt-3">
-        enter <span className="font-bold">{type_interface.name}:</span>
+        enter <span className="font-bold">{fieldName}:</span>
       </p>
       <input
         type="text"
@@ -35,12 +49,16 @@ export default function StringSetter({
           e.target.style.borderColor = "rgba(139,115,85,0.4)";
           e.target.style.boxShadow = "none";
         }}
-        maxLength={type_interface.metadata.max}
+        maxLength={type_interface.restrictions?.max}
         onChange={(e) =>
-          setter({ ...component, [type_interface.name]: e.target.value })
+          setter({ ...component, [fieldName]: e.target.value })
         }
       />
       {/* TODO make a good custom component */}
-    </label>
+      </label>
+      {validationError && (
+        <span className="text-xs italic text-red-400">{validationError}</span>
+      )}
+    </div>
   );
 }

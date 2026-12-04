@@ -3,9 +3,8 @@ import { API_URL } from "@/constants/api_url";
 
 const json = { "Content-Type": "application/json" };
 
-// Creates a character then submits its node values:
-//   POST /api/:ruleset_id/character/create        { name, description }
-//   PUT  /api/:ruleset_id/character/:id/submit    { node_values }
+//   submits characters node values:
+//   PUT  /api/:ruleset_id/character/:id/submit    { name, descriptions, node_values }
 // If the submit fails (invalid values...), the empty character is deleted.
 // body: { name, description?, node_values } -> 201 { id }
 export async function POST(
