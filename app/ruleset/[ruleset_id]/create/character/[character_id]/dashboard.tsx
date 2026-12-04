@@ -1,5 +1,11 @@
 "use client";
-import React, { createContext, useContext, useEffect, useMemo, useRef } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
 import dynamic from "next/dynamic";
 import type { WidgetProps } from "@grafloria/react";
 
@@ -26,7 +32,10 @@ export type Block = {
   logo: string;
   name: string;
   description: string;
-  nodes: string[];
+  components: {
+    static: boolean;
+    id: string;
+  }[];
   variant?: string;
 };
 
@@ -51,7 +60,11 @@ export type Theme = {
   };
 };
 
-export type Dashboard = { grafloria: Grafloria; blocks: Block[]; theme?: Theme };
+export type Dashboard = {
+  grafloria: Grafloria;
+  blocks: Block[];
+  theme?: Theme;
+};
 
 export async function fetchDashboard(id: string): Promise<Dashboard> {
   const resp = await fetch(`/api/${id}/dashboard`);
@@ -70,7 +83,9 @@ const GrafloriaDashboard = dynamic(
   { ssr: false },
 );
 
-const BlockRenderContext = createContext<(block: Block) => React.ReactNode>(() => null);
+const BlockRenderContext = createContext<(block: Block) => React.ReactNode>(
+  () => null,
+);
 
 function BlockWidget({ data }: WidgetProps<Block>) {
   const render = useContext(BlockRenderContext);
@@ -81,7 +96,8 @@ const WIDGET_TYPES = { block: BlockWidget as never };
 
 function toWidgets(grafloria: Grafloria, blocks: Block[]) {
   return blocks.map((block) => {
-    const { span, w, rows, h, x, y, pinned } = grafloria.items?.[block.id] ?? {};
+    const { span, w, rows, h, x, y, pinned } =
+      grafloria.items?.[block.id] ?? {};
     return {
       id: block.id,
       kind: "block",
@@ -103,7 +119,10 @@ function DashboardBoard({
   blocks: Block[];
   render: (block: Block) => React.ReactNode;
 }) {
-  const widgets = useMemo(() => toWidgets(grafloria, blocks), [grafloria, blocks]);
+  const widgets = useMemo(
+    () => toWidgets(grafloria, blocks),
+    [grafloria, blocks],
+  );
   const options = useMemo(
     () => ({
       columns: grafloria.columns ?? 12,
@@ -116,9 +135,16 @@ function DashboardBoard({
   );
 
   const boardHeight = useMemo(() => {
-    const { rowHeight, gap, sizing } = options as { rowHeight: number; gap: number; sizing: string };
+    const { rowHeight, gap, sizing } = options as {
+      rowHeight: number;
+      gap: number;
+      sizing: string;
+    };
     if (sizing !== "grow") return undefined;
-    const rows = Math.max(0, ...widgets.map((w) => ((w as { y?: number }).y ?? 0) + w.rows));
+    const rows = Math.max(
+      0,
+      ...widgets.map((w) => ((w as { y?: number }).y ?? 0) + w.rows),
+    );
     return rows > 0 ? rows * (rowHeight + gap) + gap : undefined;
   }, [options, widgets]);
 
@@ -129,7 +155,8 @@ function DashboardBoard({
     if (!board || !isStatic) return;
     const letPageScroll = (e: WheelEvent) => e.stopPropagation();
     board.addEventListener("wheel", letPageScroll, { capture: true });
-    return () => board.removeEventListener("wheel", letPageScroll, { capture: true });
+    return () =>
+      board.removeEventListener("wheel", letPageScroll, { capture: true });
   }, [isStatic]);
 
   return (
@@ -137,7 +164,11 @@ function DashboardBoard({
       <div
         ref={boardRef}
         className="gf-board"
-        style={boardHeight ? ({ "--sheet-board-h": `${boardHeight}px` } as React.CSSProperties) : undefined}
+        style={
+          boardHeight
+            ? ({ "--sheet-board-h": `${boardHeight}px` } as React.CSSProperties)
+            : undefined
+        }
       >
         <GrafloriaDashboard
           widgets={widgets as never}
@@ -156,7 +187,9 @@ export function renderDashboard(
   blocks: Block[],
   render: (block: Block) => React.ReactNode,
 ): React.ReactNode {
-  return <DashboardBoard grafloria={grafloria} blocks={blocks} render={render} />;
+  return (
+    <DashboardBoard grafloria={grafloria} blocks={blocks} render={render} />
+  );
 }
 
 const safeCss = (v?: string) =>
@@ -164,7 +197,10 @@ const safeCss = (v?: string) =>
 
 function safeUrl(u?: string): string | undefined {
   if (!u || !/^(https?:\/\/|\/)/.test(u)) return undefined;
-  return encodeURI(u).replace(/'/g, "%27").replace(/\(/g, "%28").replace(/\)/g, "%29");
+  return encodeURI(u)
+    .replace(/'/g, "%27")
+    .replace(/\(/g, "%28")
+    .replace(/\)/g, "%29");
 }
 
 export function themeOverrides(theme: Theme = {}): {

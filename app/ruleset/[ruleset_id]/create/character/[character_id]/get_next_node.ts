@@ -2,7 +2,6 @@ import { Dispatch } from "react";
 import { API_URL } from "@/constants/api_url";
 import { nodeList, adaptNode, getNodeValue } from "./node_type";
 
-
 function buildTree(ids: string[], nodeKey: string) {
   let tree: any = undefined;
   for (let i = ids.length - 1; i >= 0; i--) {
@@ -40,21 +39,27 @@ export async function getNextNode(
     });
 
     if (!resp.ok) {
-      console.error("next_node", resp.status, resp.url, (await resp.text()).slice(0, 300));
+      console.error(
+        "next_node",
+        resp.status,
+        resp.url,
+        (await resp.text()).slice(0, 300),
+      );
       alert(`failed to fetch next node (${resp.status})`);
       return false;
     }
 
-  const res = await resp.json();
-  const adapted = adaptNode(res);
-  if (!adapted) {
-    setNodes({
-      ...nodes,
-      [currentNode]: { ...nodes[currentNode], last: true },
-    });
-    return false;
-  }
-  const { id: nextId, node: nextNode } = adapted;
+    const res = await resp.json();
+    const adapted = adaptNode(res);
+
+    if (!adapted) {
+      setNodes({
+        ...nodes,
+        [currentNode]: { ...nodes[currentNode], last: true },
+      });
+      return false;
+    }
+    const { id: nextId, node: nextNode } = adapted;
     const kept: nodeList = {};
     for (const nid of pathUntilCurrent) kept[nid] = nodes[nid];
 

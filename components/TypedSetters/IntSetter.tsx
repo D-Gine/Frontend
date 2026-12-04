@@ -1,17 +1,30 @@
-import { useState } from "react";
+"use client";
+
+import { useEffect, useState } from "react";
 import { TypedSetter } from "./typed_setter.type";
 import { clamp } from "@/app/utils/clamp";
+import { useTypeValidation } from "./use_type_validation";
 
 export default function IntSetter({
   setter,
   component,
   type_interface,
+  components,
+  skipValidation,
 }: TypedSetter) {
+  const fieldName = type_interface.name ?? type_interface.base;
   const [display, setDisplay] = useState<string>(
-    component[type_interface.name]?.toString() || "",
+    component[fieldName]?.toString() || "",
+  );
+  const validationError = useTypeValidation(
+    type_interface.type_id,
+    component[fieldName],
+    components,
+    skipValidation,
   );
 
-  const { type, min, max } = type_interface.metadata;
+  const { min, max } = type_interface.restrictions ?? {};
+  const type = type_interface.base === "number" ? "int" : type_interface.base;
 
   function onChange(e: React.ChangeEvent<HTMLInputElement>) {
     const number = e.target.value ? Number(e.target.value) : Number.NaN;
@@ -25,15 +38,16 @@ export default function IntSetter({
 
     setter({
       ...component,
-      [type_interface.name]: result,
+      [fieldName]: result,
     });
     setDisplay(typeof result === "number" ? result.toString() : "");
   }
 
   return (
-    <label className="flex flex-row justify-between text-[rgba(250,220,150,0.5)]">
+    <div className="flex flex-col gap-1">
+      <label className="flex flex-row justify-between text-[rgba(250,220,150,0.5)]">
       <p className="mt-3">
-        enter <span className="font-bold">{type_interface.name}:</span>
+        enter <span className="font-bold">{fieldName}:</span>
       </p>
       <input
         type="number"
@@ -67,6 +81,10 @@ export default function IntSetter({
         onChange={onChange}
       />
       {/* TODO make a good custom component */}
-    </label>
+      </label>
+      {validationError && (
+        <span className="text-xs italic text-red-400">{validationError}</span>
+      )}
+    </div>
   );
 }
