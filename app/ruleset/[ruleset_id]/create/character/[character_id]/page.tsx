@@ -336,6 +336,7 @@ function BlockModal({
   const n = activeNid ? nodes[activeNid] : undefined;
   const isCurrent = !!activeNid && activeNid === currentNode;
   const isFree = !!activeNid && freeNodeIds.includes(activeNid);
+  const required = isFree && block.free?.required === true;
   // the text of a free step suggests the ones of the background
   const formNode = (() => {
     const suggestions = activeNid ? suggestionsFor(activeNid) : null;
@@ -442,9 +443,9 @@ function BlockModal({
                 <button
                   className="btn sheet-advance"
                   onClick={() => onFree(activeNid)}
-                  disabled={advancing}
+                  disabled={advancing || (required && !isFilled(n))}
                 >
-                  {isFilled(n) ? "Validate" : "Close"}
+                  {required || isFilled(n) ? "Validate" : "Close"}
                 </button>
               ) : isCurrent && !n.last ? (
                 <button
@@ -497,6 +498,11 @@ export default function CharacterCreation({
   // Values computed by the rules from the steps validated so far.
   const [derived, setDerived] = useState<Derived>({});
   const previewSeq = useRef(0);
+  // What the free steps held when they were validated (or started with). Only
+  // this is sent: what is typed and not validated is dropped on close.
+  const [committed, setCommitted] = useState<Record<string, node["comp"]>>({});
+  // Steps of the path validated so far (what the preview is computed from).
+  const validatedRef = useRef<string[]>([]);
 
   const { style: themeStyle, fontImport } = useMemo(
     () => themeOverrides(dashboard.theme),
@@ -627,7 +633,53 @@ export default function CharacterCreation({
       }
       return next;
     });
+    setCommitted((prev) => {
+      const next = { ...prev };
+      for (const f of free) {
+        const start = FIELD_DEFAULTS[f.template_id];
+        const name = adaptNode(f)?.node.component_types[0]?.name;
+        if (next[f.node_id] === undefined && name && start !== undefined)
+          next[f.node_id] = { [name]: start };
+      }
+      return next;
+    });
   }, [dashboard.blocks]);
+
+  // The free steps required to forge, with the name of their block.
+  const requiredFree = useMemo(
+    () =>
+      dashboard.blocks.flatMap((b) =>
+        b.free?.required ? [{ id: b.free.node_id, name: b.name }] : [],
+      ),
+    [dashboard.blocks],
+  );
+
+  // The nodes as they are validated: the free steps hold their committed value
+  // and the ones that were never validated are left out.
+  const withCommitted = (base: nodeList, c: Record<string, node["comp"]>) => {
+    const next: nodeList = { ...base };
+    const ids: string[] = [];
+    for (const fid of freeNodeIds) {
+      if (c[fid] && base[fid]) {
+        next[fid] = { ...base[fid], comp: c[fid] };
+        ids.push(fid);
+      }
+    }
+    return { nodes: next, ids };
+  };
+
+  // Leaving a free step without validating it drops what was typed.
+  const closeModal = () => {
+    const fid = modalBlock?.free?.node_id;
+    if (fid && nodes[fid] && nodes[fid].comp !== committed[fid]) {
+      setNodes((prev) => ({
+        ...prev,
+        [fid]: { ...prev[fid], comp: committed[fid] ?? {} },
+      }));
+    }
+    setStepError(null);
+    setOpenBlock(null);
+  };
 
   // Replaces the nodes of the path, the free steps stay.
   const setPathNodes = (pathNodes: nodeList) =>
@@ -642,6 +694,7 @@ export default function CharacterCreation({
   const setNodeComp = (nid: string, comp: node["comp"]) => {
     setStepError(null);
     const index = currentPath.indexOf(nid);
+    if (index !== -1) validatedRef.current = currentPath.slice(0, index);
     if (index !== -1 && index < currentPath.length - 1) {
       const kept = currentPath.slice(0, index + 1);
       setNodes((prev) => {
@@ -661,14 +714,19 @@ export default function CharacterCreation({
   // Saves the validated steps as a draft and shows what the rules compute from
   // them. Not awaited by the steps: an answer older than the last request is
   // ignored.
-  const refreshDerived = (validatedPath: string[]) => {
+  const refreshDerived = (
+    validatedPath: string[],
+    free: Record<string, node["comp"]> = committed,
+  ) => {
+    validatedRef.current = validatedPath;
     const seq = ++previewSeq.current;
+    const sent = withCommitted(nodes, free);
     previewDerived(
       ruleset_id,
       character_id,
       characterName.trim(),
-      [...validatedPath, ...freeNodeIds],
-      nodes,
+      [...validatedPath, ...sent.ids],
+      sent.nodes,
     ).then((d) => {
       if (d && seq === previewSeq.current) setDerived(d);
     });
@@ -708,8 +766,11 @@ export default function CharacterCreation({
     const n = nodes[nid];
     if (!n || advancing) return;
     if (!isFilled(n)) {
+      const { [nid]: _dropped, ...rest } = committed;
+      setCommitted(rest);
       setStepError(null);
       setOpenBlock(null);
+      refreshDerived(validatedRef.current, rest);
       return;
     }
     setAdvancing(true);
@@ -719,8 +780,11 @@ export default function CharacterCreation({
         setStepError(refused);
         return;
       }
+      const next = { ...committed, [nid]: n.comp };
+      setCommitted(next);
       setStepError(null);
       setOpenBlock(null);
+      refreshDerived(validatedRef.current, next);
     } finally {
       setAdvancing(false);
     }
@@ -729,9 +793,22 @@ export default function CharacterCreation({
   // The last step has no next one: it is checked, then its modal closes.
   const finish = async () => {
     if (!currentNode || advancing) return;
+    // some rules (hit points...) read the steps that are outside of the path
+    const lacking = requiredFree.filter((r) => !committed[r.id]);
+    if (lacking.length > 0) {
+      setStepError(`Fill first: ${lacking.map((r) => r.name).join(", ")}`);
+      return;
+    }
     setAdvancing(true);
     try {
-      const refused = await validateNode(ruleset_id, currentNode, nodes, currentPath);
+      const sent = withCommitted(nodes, committed);
+      const refused = await validateNode(
+        ruleset_id,
+        currentNode,
+        sent.nodes,
+        currentPath,
+        sent.ids,
+      );
       if (refused) {
         setStepError(refused);
         return;
@@ -753,6 +830,8 @@ export default function CharacterCreation({
   if (!pathDone) missingParts.push("validate every step");
   else if (!currentPath.every((nid) => nodes[nid] && isFilled(nodes[nid])))
     missingParts.push("fill every step");
+  for (const r of requiredFree)
+    if (!committed[r.id]) missingParts.push(`fill ${r.name}`);
   if (!characterName.trim()) missingParts.push("name your character");
   const canForge = missingParts.length === 0;
 
@@ -760,12 +839,13 @@ export default function CharacterCreation({
     if (!canForge || advancing) return;
     setAdvancing(true);
     try {
+      const sent = withCommitted(nodes, committed);
       const res = await submitCharacter(
         character_id,
         ruleset_id,
         characterName.trim(),
-        [...currentPath, ...freeNodeIds],
-        nodes,
+        [...currentPath, ...sent.ids],
+        sent.nodes,
       );
       router.push(`/characters/${res.id}`);
     } catch (e) {
@@ -853,7 +933,7 @@ export default function CharacterCreation({
           nodes={nodes}
           currentNode={currentNode}
           setNodeComp={setNodeComp}
-          onClose={() => setOpenBlock(null)}
+          onClose={closeModal}
           onAdvance={advance}
           onDone={finish}
           freeNodeIds={freeNodeIds}

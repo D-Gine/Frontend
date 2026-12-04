@@ -20,9 +20,14 @@ export async function validateNode(
   nodeId: string,
   nodes: nodeList,
   currentPath: string[],
+  // validated steps outside of the path whose values some rules need
+  extraNodeIds: string[] = [],
 ): Promise<string | null> {
   const node_values: Record<string, unknown> = {};
   for (const nid of currentPath.slice(0, currentPath.indexOf(nodeId) + 1)) {
+    if (nodes[nid]) node_values[nid] = getNodeValue(nodes[nid]);
+  }
+  for (const nid of extraNodeIds) {
     if (nodes[nid]) node_values[nid] = getNodeValue(nodes[nid]);
   }
   try {
