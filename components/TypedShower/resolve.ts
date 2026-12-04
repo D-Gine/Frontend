@@ -3,43 +3,42 @@
 
 import { useParams } from "next/navigation";
 import { useEnumOptions } from "../TypedSetters/enum_options";
-import { toInterface } from "../TypedSetters/to_interface";
 import { useTypes } from "../TypedSetters/type_cache";
 import { type } from "../TypedSetters/typed_setter.type";
 
 type Meta = { [key: string]: any };
 
-// Name of the enum matching `value` (an enum id). Uses metadata.possible_values
+// Name of the enum matching `value` (an enum id). Uses the options of the type
 // when provided, otherwise asks the API with the tags of the type (cached).
-export function useEnumName(metadata: Meta, value: any): string | undefined {
+export function useEnumName(
+  metadata: Meta,
+  value: any,
+  options?: any[],
+): string | undefined {
   const params = useParams<{ ruleset_id: string }>();
   const staticValues =
-    Array.isArray(metadata.possible_values) && metadata.possible_values.length > 0
-      ? metadata.possible_values
-      : undefined;
+    Array.isArray(options) && options.length > 0 ? options : undefined;
   const tags: string[] = Array.isArray(metadata.tags) ? metadata.tags : [];
-  const { options } = useEnumOptions(
+  const { options: fetched } = useEnumOptions(
     staticValues ? undefined : params?.ruleset_id,
     tags,
   );
-  const list: { id: string; name: string }[] = staticValues ?? options;
+  const list: { id: string; name: string }[] = staticValues ?? fetched;
   return list.find((o) => o.id === value)?.name;
 }
 
-// Type of the items of a list: already resolved (metadata.nested) or fetched
-// from metadata.item_type. undefined while loading.
-export function useListItemType(metadata: Meta): type | undefined {
+// Type of the items of a list: already resolved (`item`) or fetched from the
+// id in restrictions.type. undefined while loading.
+export function useListItemType(metadata: Meta, item?: type): type | undefined {
   const params = useParams<{ ruleset_id: string }>();
   const itemTypeId: string | undefined =
-    typeof metadata.item_type === "string" ? metadata.item_type : undefined;
-  const skip = Boolean(metadata.nested) || !itemTypeId;
+    typeof metadata.type === "string" ? metadata.type : undefined;
+  const skip = Boolean(item) || !itemTypeId;
   const { types } = useTypes(
     skip ? undefined : params?.ruleset_id,
     skip ? {} : { item: itemTypeId as string },
   );
-  if (metadata.nested) return metadata.nested;
-  const item = types.item;
-  return item ? toInterface(item, item.name ?? item.base, item.id) : undefined;
+  return item ?? types.item;
 }
 
 export function hasInterface(metadata: Meta): boolean {
@@ -62,5 +61,5 @@ export function useInterfaceFields(
   const { types } = useTypes(params?.ruleset_id, fields);
   return Object.keys(fields)
     .filter((f) => types[f])
-    .map((f) => ({ field: f, iface: toInterface(types[f], f, types[f].id) }));
+    .map((f) => ({ field: f, iface: { ...types[f], name: f } }));
 }

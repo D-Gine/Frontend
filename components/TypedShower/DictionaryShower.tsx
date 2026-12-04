@@ -15,15 +15,15 @@ export function DictionaryShower(data: value) {
       <ul className="indent-4">
         {hasInterface(data.metadata)
           ? fields.map(({ field, iface }) => {
-              const Comp = TypeComponents[iface.type];
+              const Comp = TypeComponents[iface.base];
               return (
                 <li key={field}>
                   {Comp ? (
                     <Comp
                       keyname={field}
                       value={dict[field]}
-                      metadata={iface.metadata}
-                      type={iface.type}
+                      metadata={iface.restrictions}
+                      type={iface.base}
                     />
                   ) : (
                     <span>

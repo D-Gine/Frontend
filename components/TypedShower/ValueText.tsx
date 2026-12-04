@@ -8,6 +8,7 @@ import {
   useInterfaceFields,
   useListItemType,
 } from "./resolve";
+import { type as TypeShape } from "../TypedSetters/typed_setter.type";
 
 type Meta = { [key: string]: any };
 
@@ -15,8 +16,16 @@ function isEmpty(v: unknown) {
   return v === undefined || v === null || v === "";
 }
 
-function EnumText({ metadata, value }: { metadata: Meta; value: any }) {
-  const name = useEnumName(metadata, value);
+function EnumText({
+  metadata,
+  options,
+  value,
+}: {
+  metadata: Meta;
+  options?: any[];
+  value: any;
+}) {
+  const name = useEnumName(metadata, value, options);
   return <>{name ?? String(value)}</>;
 }
 
@@ -55,8 +64,10 @@ function DictionaryText({
           <span key={field} className="block">
             {!single && <>{field}: </>}
             <ValueText
-              type={iface.type}
-              metadata={iface.metadata}
+              type={iface.base}
+              metadata={iface.restrictions}
+              options={iface.options}
+              item={iface.item}
               value={dict[field]}
               stacked={single}
             />
@@ -72,8 +83,10 @@ function DictionaryText({
           {i > 0 && ", "}
           {field}:{" "}
           <ValueText
-            type={iface.type}
-            metadata={iface.metadata}
+            type={iface.base}
+            metadata={iface.restrictions}
+            options={iface.options}
+            item={iface.item}
             value={dict[field]}
           />
         </React.Fragment>
@@ -84,14 +97,16 @@ function DictionaryText({
 
 function ListText({
   metadata,
+  item,
   value,
   stacked,
 }: {
   metadata: Meta;
+  item?: TypeShape;
   value: any;
   stacked?: boolean;
 }) {
-  const nested = useListItemType(metadata);
+  const nested = useListItemType(metadata, item);
   const items: any[] = Array.isArray(value) ? value : [];
   if (!nested) return <>…</>;
   if (stacked) {
@@ -100,8 +115,10 @@ function ListText({
         {items.map((item, i) => (
           <span key={i} className="block">
             <ValueText
-              type={nested.type}
-              metadata={nested.metadata}
+              type={nested.base}
+              metadata={nested.restrictions}
+              options={nested.options}
+              item={nested.item}
               value={item}
             />
           </span>
@@ -115,8 +132,10 @@ function ListText({
         <React.Fragment key={i}>
           {i > 0 && " ; "}
           <ValueText
-            type={nested.type}
-            metadata={nested.metadata}
+            type={nested.base}
+            metadata={nested.restrictions}
+            options={nested.options}
+            item={nested.item}
             value={item}
           />
         </React.Fragment>
@@ -130,12 +149,16 @@ function ListText({
 // `stacked` puts the top-level fields / items one per line (for blocks).
 export function ValueText({
   type,
-  metadata,
+  metadata = {},
+  options,
+  item,
   value,
   stacked,
 }: {
   type: string;
-  metadata: Meta;
+  metadata?: Meta;
+  options?: any[];
+  item?: TypeShape;
   value: any;
   stacked?: boolean;
 }): React.JSX.Element {
@@ -143,11 +166,11 @@ export function ValueText({
   switch (type) {
     case "enum":
     case "enum_tag":
-      return <EnumText metadata={metadata} value={value} />;
+      return <EnumText metadata={metadata} options={options} value={value} />;
     case "dictionary":
       return <DictionaryText metadata={metadata} value={value} stacked={stacked} />;
     case "list":
-      return <ListText metadata={metadata} value={value} stacked={stacked} />;
+      return <ListText metadata={metadata} item={item} value={value} stacked={stacked} />;
     default:
       return (
         <>{typeof value === "object" ? JSON.stringify(value) : String(value)}</>
