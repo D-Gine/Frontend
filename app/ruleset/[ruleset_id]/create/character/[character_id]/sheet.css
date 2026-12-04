@@ -529,3 +529,10 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
 .sheet-row--derived .sheet-row-name {
   font-style: italic;
 }
+
+/* blocks the player may leave empty: less prominent than the required ones */
+.sheet-block--optional:not(.sheet-block--locked) {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--sheet-paper) 70%, var(--sheet-locked));
+}
+.sheet-block--optional .sheet-block-title { opacity: .8; }

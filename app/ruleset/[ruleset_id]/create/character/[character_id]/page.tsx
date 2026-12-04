@@ -7,6 +7,7 @@ import { ValueText } from "@/components/TypedShower/ValueText";
 import { node, nodeList, adaptNode } from "./node_type";
 import { submitCharacter } from "./submit";
 import { Derived, previewDerived } from "./preview";
+import { FIELD_DEFAULTS, fieldSuggestions } from "./field_defaults";
 import { toInterface } from "@/components/TypedSetters/to_interface";
 import { validateNode } from "./validate_node";
 import { getNextNode } from "./get_next_node";
@@ -137,6 +138,7 @@ function BlockCard({
       className={cx(
         "sheet-panel sheet-block",
         block.variant && `sheet-block--${block.variant}`,
+        block.optional && "sheet-block--optional",
         unlocked ? "sheet-unlock" : "sheet-block--locked",
         active && "sheet-active",
       )}
@@ -257,6 +259,9 @@ function BlockModal({
   onClose,
   onAdvance,
   onDone,
+  freeNodeIds,
+  onFree,
+  suggestionsFor,
   error,
   advancing,
   themeStyle,
@@ -269,6 +274,9 @@ function BlockModal({
   onClose: () => void;
   onAdvance: () => void;
   onDone: () => void;
+  freeNodeIds: string[];
+  onFree: (nid: string) => void;
+  suggestionsFor: (nid: string) => string[] | null;
   error: string | null;
   advancing: boolean;
 }) {
@@ -327,6 +335,20 @@ function BlockModal({
 
   const n = activeNid ? nodes[activeNid] : undefined;
   const isCurrent = !!activeNid && activeNid === currentNode;
+  const isFree = !!activeNid && freeNodeIds.includes(activeNid);
+  // the text of a free step suggests the ones of the background
+  const formNode = (() => {
+    const suggestions = activeNid ? suggestionsFor(activeNid) : null;
+    if (!n || !suggestions || n.component_types.length === 0) return n;
+    const [first, ...rest] = n.component_types;
+    return {
+      ...n,
+      component_types: [
+        { ...first, metadata: { ...first.metadata, suggestions } },
+        ...rest,
+      ],
+    };
+  })();
 
   if (!host) return null;
 
@@ -407,16 +429,24 @@ function BlockModal({
               {!hasTabs && <h3 className="sheet-node-title">{n.name}</h3>}
               <NodeForm
                 nid={activeNid}
-                n={n}
+                n={formNode ?? n}
                 inputs={block.inputs}
                 onChange={(comp) => setNodeComp(activeNid, comp)}
               />
-              {isCurrent && error && (
+              {(isCurrent || isFree) && error && (
                 <p className="sheet-step-error" role="alert">
                   {error}
                 </p>
               )}
-              {isCurrent && !n.last ? (
+              {isFree ? (
+                <button
+                  className="btn sheet-advance"
+                  onClick={() => onFree(activeNid)}
+                  disabled={advancing}
+                >
+                  {isFilled(n) ? "Validate" : "Close"}
+                </button>
+              ) : isCurrent && !n.last ? (
                 <button
                   className="btn sheet-advance"
                   onClick={onAdvance}
@@ -503,7 +533,7 @@ export default function CharacterCreation({
           alert("no first node returned");
           return;
         }
-        setNodes({ [adapted.id]: adapted.node });
+        setNodes((prev) => ({ ...prev, [adapted.id]: adapted.node }));
         setCurrentNode(adapted.id);
         setCurrentPath([adapted.id]);
       } catch (e) {
@@ -573,6 +603,40 @@ export default function CharacterCreation({
 
   const activeBlockId = currentNode ? blockOfNode[currentNode] : undefined;
 
+  // Steps of the blocks that depend on nothing (name of the player,
+  // experience...): they are open from the start, outside of the path, and
+  // may stay empty. Numbers start at 0.
+  const freeNodeIds = useMemo(
+    () =>
+      dashboard.blocks.flatMap((b) => (b.free ? [b.free.node_id] : [])),
+    [dashboard.blocks],
+  );
+  useEffect(() => {
+    const free = dashboard.blocks.flatMap((b) => (b.free ? [b.free] : []));
+    if (free.length === 0) return;
+    setNodes((prev) => {
+      const next = { ...prev };
+      for (const f of free) {
+        if (next[f.node_id]) continue;
+        const adapted = adaptNode(f);
+        if (!adapted) continue;
+        const name = adapted.node.component_types[0]?.name;
+        const start = FIELD_DEFAULTS[f.template_id];
+        if (name && start !== undefined) adapted.node.comp = { [name]: start };
+        next[adapted.id] = adapted.node;
+      }
+      return next;
+    });
+  }, [dashboard.blocks]);
+
+  // Replaces the nodes of the path, the free steps stay.
+  const setPathNodes = (pathNodes: nodeList) =>
+    setNodes((prev) => {
+      const next: nodeList = { ...pathNodes };
+      for (const fid of freeNodeIds) if (prev[fid]) next[fid] = prev[fid];
+      return next;
+    });
+
   // Editing a step that is not the last one invalidates the steps after it:
   // they are locked again until this step is validated.
   const setNodeComp = (nid: string, comp: node["comp"]) => {
@@ -583,6 +647,7 @@ export default function CharacterCreation({
       setNodes((prev) => {
         const next: nodeList = {};
         for (const k of kept) next[k] = prev[k];
+        for (const fid of freeNodeIds) if (prev[fid]) next[fid] = prev[fid];
         next[nid] = { ...prev[nid], comp, next: null };
         return next;
       });
@@ -602,7 +667,7 @@ export default function CharacterCreation({
       ruleset_id,
       character_id,
       characterName.trim(),
-      validatedPath,
+      [...validatedPath, ...freeNodeIds],
       nodes,
     ).then((d) => {
       if (d && seq === previewSeq.current) setDerived(d);
@@ -626,12 +691,36 @@ export default function CharacterCreation({
         nodes,
         currentNode,
         currentPath,
-        setNodes,
+        setPathNodes,
         setCurrentNode,
         setCurrentPath,
       );
       // The next step is unlocked, but it is up to the user to open it.
       if (ok) setOpenBlock(null);
+    } finally {
+      setAdvancing(false);
+    }
+  };
+
+  // A free step is checked when it is filled, then its modal closes. Left
+  // empty, it is simply closed.
+  const finishFree = async (nid: string) => {
+    const n = nodes[nid];
+    if (!n || advancing) return;
+    if (!isFilled(n)) {
+      setStepError(null);
+      setOpenBlock(null);
+      return;
+    }
+    setAdvancing(true);
+    try {
+      const refused = await validateNode(ruleset_id, nid, nodes, [nid]);
+      if (refused) {
+        setStepError(refused);
+        return;
+      }
+      setStepError(null);
+      setOpenBlock(null);
     } finally {
       setAdvancing(false);
     }
@@ -675,7 +764,7 @@ export default function CharacterCreation({
         character_id,
         ruleset_id,
         characterName.trim(),
-        currentPath,
+        [...currentPath, ...freeNodeIds],
         nodes,
       );
       router.push(`/characters/${res.id}`);
@@ -767,6 +856,11 @@ export default function CharacterCreation({
           onClose={() => setOpenBlock(null)}
           onAdvance={advance}
           onDone={finish}
+          freeNodeIds={freeNodeIds}
+          onFree={finishFree}
+          suggestionsFor={(nid) =>
+            fieldSuggestions(nodes, currentPath, nodes[nid]?.comp_id ?? "")
+          }
           error={stepError}
           advancing={advancing}
           themeStyle={themeStyle}
