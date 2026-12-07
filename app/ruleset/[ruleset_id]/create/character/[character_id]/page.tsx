@@ -281,6 +281,8 @@ function BlockModal({
   suggestionsFor,
   error,
   advancing,
+  needs,
+  onOpenBlock,
   themeStyle,
 }: {
   block: Block;
@@ -296,6 +298,8 @@ function BlockModal({
   suggestionsFor: (nid: string) => string[] | null;
   error: string | null;
   advancing: boolean;
+  needs: { block_id: string; name: string }[];
+  onOpenBlock: (blockId: string) => void;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const unlockedNodes = getBlockNodes(block, nodes);
@@ -454,6 +458,21 @@ function BlockModal({
                 components={componentsMap}
                 onChange={(comp) => setNodeComp(activeNid, comp)}
               />
+              {isCurrent && n.last && needs.length > 0 && (
+                <div className="sheet-step-needs" role="status">
+                  <span>À remplir d&apos;abord :</span>
+                  {needs.map((need) => (
+                    <button
+                      key={need.block_id}
+                      type="button"
+                      className="sheet-step-needs-link"
+                      onClick={() => onOpenBlock(need.block_id)}
+                    >
+                      {need.name}
+                    </button>
+                  ))}
+                </div>
+              )}
               {(isCurrent || isFree) && error && (
                 <p className="sheet-step-error" role="alert">
                   {error}
@@ -479,7 +498,11 @@ function BlockModal({
                 <button
                   className="btn sheet-advance"
                   onClick={isCurrent ? onDone : onClose}
-                  disabled={advancing || (isCurrent && !isFilled(n))}
+                  disabled={
+                    advancing ||
+                    (isCurrent && !isFilled(n)) ||
+                    (isCurrent && needs.length > 0)
+                  }
                 >
                   {isCurrent ? "Done" : "Close"}
                 </button>
@@ -669,7 +692,9 @@ export default function CharacterCreation({
   const requiredFree = useMemo(
     () =>
       dashboard.blocks.flatMap((b) =>
-        b.free?.required ? [{ id: b.free.node_id, name: b.name }] : [],
+        b.free?.required
+          ? [{ id: b.free.node_id, name: b.name, block_id: b.id }]
+          : [],
       ),
     [dashboard.blocks],
   );
@@ -963,6 +988,11 @@ export default function CharacterCreation({
           }
           error={stepError}
           advancing={advancing}
+          needs={requiredFree.filter((r) => !committed[r.id])}
+          onOpenBlock={(id) => {
+            closeModal();
+            setOpenBlock(id);
+          }}
           themeStyle={themeStyle}
         />
       )}
