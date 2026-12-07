@@ -226,3 +226,8 @@
 .ts-stepper { display: inline-flex; align-items: center; gap: 6px; }
 .ts-stepper-value { width: 6rem; text-align: center; }
 .ts-icon-btn:disabled { opacity: .4; cursor: default; }
+/* Guided starting equipment */
+.ts-guide-fixed { margin: 0; font-size: 1.05rem; line-height: 1.35; }
+.ts-guide-option { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; line-height: 1.3; }
+.ts-guide-option input { margin-top: .3em; accent-color: var(--ts-accent); }
+.ts-guide-pick { margin-top: 4px; }

@@ -9,6 +9,7 @@ import { TypeComponents } from "./utils";
 import { fieldLabel, sortFields } from "../TypedShower/field_labels";
 import { withOverrides } from "./overrides";
 import { useTypeValidation } from "./use_type_validation";
+import StartingEquipmentSetter from "./StartingEquipmentSetter";
 import "./setters.css";
 
 type Row = { key: string; value: string };
@@ -157,6 +158,9 @@ function FreeDictionary({
 }
 
 export default function DictionarySetter(props: TypedSetter) {
+  if (props.type_interface.restrictions?.guide?.kind === "starting_equipment") {
+    return <StartingEquipmentSetter {...props} />;
+  }
   const iface = props.type_interface.restrictions?.interface;
   if (iface && typeof iface === "object" && Object.keys(iface).length > 0) {
     return <InterfaceDictionary {...props} />;
