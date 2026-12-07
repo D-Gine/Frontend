@@ -227,7 +227,10 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
 }
 .sheet-row-val {
   min-height: 1.9rem;
-  padding-bottom: 2px;
+  /* the box of a value is as wide as its text (global.css aligns the row on the
+     baseline) and overflow is hidden: without room on the right the end of an
+     italic number (2, 1d12...) is cut */
+  padding: 0 .3em 2px 0;
   border-bottom: 1px solid var(--sheet-line);
   font-family: var(--font-body);
   font-size: 1.5rem;
