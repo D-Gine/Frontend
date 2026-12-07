@@ -33,10 +33,12 @@ function DictionaryText({
   metadata,
   value,
   stacked,
+  compact,
 }: {
   metadata: Meta;
   value: any;
   stacked?: boolean;
+  compact?: boolean;
 }) {
   const fields = useInterfaceFields(metadata);
   const dict: Record<string, any> = typeof value === "object" ? value : {};
@@ -72,6 +74,26 @@ function DictionaryText({
               stacked={single}
             />
           </span>
+        ))}
+      </>
+    );
+  }
+  // compact: the items of a list ("Fighter 3") read better without the names
+  // of the fields ("class: Fighter, level: 3").
+  if (compact) {
+    return (
+      <>
+        {fields.map(({ field, iface }, i) => (
+          <React.Fragment key={field}>
+            {i > 0 && " "}
+            <ValueText
+              type={iface.base}
+              metadata={iface.restrictions}
+              options={iface.options}
+              item={iface.item}
+              value={dict[field]}
+            />
+          </React.Fragment>
         ))}
       </>
     );
@@ -120,6 +142,7 @@ function ListText({
               options={nested.options}
               item={nested.item}
               value={item}
+              compact
             />
           </span>
         ))}
@@ -137,6 +160,7 @@ function ListText({
             options={nested.options}
             item={nested.item}
             value={item}
+            compact
           />
         </React.Fragment>
       ))}
@@ -154,6 +178,7 @@ export function ValueText({
   item,
   value,
   stacked,
+  compact,
 }: {
   type: string;
   metadata?: Meta;
@@ -161,6 +186,7 @@ export function ValueText({
   item?: TypeShape;
   value: any;
   stacked?: boolean;
+  compact?: boolean;
 }): React.JSX.Element {
   if (isEmpty(value)) return <>—</>;
   switch (type) {
@@ -168,7 +194,14 @@ export function ValueText({
     case "enum_tag":
       return <EnumText metadata={metadata} options={options} value={value} />;
     case "dictionary":
-      return <DictionaryText metadata={metadata} value={value} stacked={stacked} />;
+      return (
+        <DictionaryText
+          metadata={metadata}
+          value={value}
+          stacked={stacked}
+          compact={compact}
+        />
+      );
     case "list":
       return <ListText metadata={metadata} item={item} value={value} stacked={stacked} />;
     default:
