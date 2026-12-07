@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEnumOptions } from "../TypedSetters/enum_options";
 import { useTypes } from "../TypedSetters/type_cache";
 import { type } from "../TypedSetters/typed_setter.type";
+import { sortFields } from "./field_labels";
 
 type Meta = { [key: string]: any };
 
@@ -59,7 +60,9 @@ export function useInterfaceFields(
     ? metadata.interface
     : {};
   const { types } = useTypes(params?.ruleset_id, fields);
-  return Object.keys(fields)
-    .filter((f) => types[f])
-    .map((f) => ({ field: f, iface: { ...types[f], name: f } }));
+  return sortFields(
+    Object.keys(fields)
+      .filter((f) => types[f])
+      .map((f) => ({ field: f, iface: { ...types[f], name: f } })),
+  );
 }

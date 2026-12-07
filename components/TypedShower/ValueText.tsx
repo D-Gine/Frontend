@@ -9,6 +9,7 @@ import {
   useListItemType,
 } from "./resolve";
 import { type as TypeShape } from "../TypedSetters/typed_setter.type";
+import { fieldLabel } from "./field_labels";
 
 type Meta = { [key: string]: any };
 
@@ -64,7 +65,7 @@ function DictionaryText({
       <>
         {fields.map(({ field, iface }) => (
           <span key={field} className="block">
-            {!single && <>{field}: </>}
+            {!single && <>{fieldLabel(field)}: </>}
             <ValueText
               type={iface.base}
               metadata={iface.restrictions}
@@ -103,7 +104,7 @@ function DictionaryText({
       {fields.map(({ field, iface }, i) => (
         <React.Fragment key={field}>
           {i > 0 && ", "}
-          {field}:{" "}
+          {fieldLabel(field)}:{" "}
           <ValueText
             type={iface.base}
             metadata={iface.restrictions}

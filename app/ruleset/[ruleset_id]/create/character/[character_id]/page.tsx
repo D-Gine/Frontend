@@ -55,6 +55,14 @@ function NodeValue({ n, stacked }: { n: node; stacked?: boolean }) {
   return <>{fmt(n.comp)}</>;
 }
 
+// A dictionary or a list takes one line per field / item in its block, even
+// when the block holds several values (otherwise "Force: 15, Dextérité: 14…"
+// is cut on a single line).
+function isCollection(n: node): boolean {
+  const base = n.component_types?.[0]?.base;
+  return base === "dictionary" || base === "list";
+}
+
 function hasValue(v: unknown): boolean {
   if (v === undefined || v === null || v === "") return false;
   if (Array.isArray(v)) return v.some(hasValue);
@@ -171,11 +179,11 @@ function BlockCard({
                 <span
                   className={cx(
                     "sheet-row-val",
-                    single && "sheet-row-val--wrap",
+                    (single || isCollection(n)) && "sheet-row-val--wrap",
                     !isFilled(n) && "sheet-row-val--empty",
                   )}
                 >
-                  <NodeValue n={n} stacked={single} />
+                  <NodeValue n={n} stacked={single || isCollection(n)} />
                 </span>
               </li>
             ))}

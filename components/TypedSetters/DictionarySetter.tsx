@@ -6,6 +6,7 @@ import { Plus, X } from "lucide-react";
 import { TypedSetter } from "./typed_setter.type";
 import { useTypes } from "./type_cache";
 import { TypeComponents } from "./utils";
+import { fieldLabel, sortFields } from "../TypedShower/field_labels";
 import { withOverrides } from "./overrides";
 import { useTypeValidation } from "./use_type_validation";
 import "./setters.css";
@@ -50,14 +51,14 @@ function InterfaceDictionary({
           {error}
         </p>
       )}
-      {Object.keys(fields).map((field) => {
+      {sortFields(Object.keys(fields).map((field) => ({ field }))).map(({ field }) => {
         const fieldType = types[field];
         if (!fieldType) return null;
         const sub = withOverrides({ ...fieldType, name: field }, restrictions, field);
         const Component = TypeComponents[sub.base];
         return (
           <div key={field} className="ts-subfield">
-            <span className="ts-subfield-label">{field}</span>
+            <span className="ts-subfield-label">{fieldLabel(field)}</span>
             {Component ? (
               <Component
                 component={{ [field]: value[field] }}
