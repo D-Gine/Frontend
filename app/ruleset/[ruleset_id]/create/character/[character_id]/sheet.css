@@ -234,6 +234,7 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
   font-style: italic;
   font-weight: 600;
   line-height: 1.15;
+  text-align: left;
   color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -246,6 +247,8 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
   text-overflow: clip;
   white-space: normal;
 }
+
+.sheet-row-val--wrap .block { font-size: 1.05rem; line-height: 1.25; }
 .sheet-row-val--empty { color: color-mix(in srgb, var(--ink) 40%, var(--sheet-paper)); }
 
 .sheet-block--locked {
