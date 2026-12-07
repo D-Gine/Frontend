@@ -1,11 +1,13 @@
 "use client";
 
+import { useEffect } from "react";
 import { useParams } from "next/navigation";
 import { getListLayout } from "./lists";
 import { TypedSetter } from "./typed_setter.type";
 import { useTypes } from "./type_cache";
 import { TypeComponents } from "./utils";
 import { withOverrides } from "./overrides";
+import { asValues, resolveDependency, takenElsewhere } from "./dependent_choices";
 import { useTypeValidation } from "./use_type_validation";
 import "./setters.css";
 
@@ -36,13 +38,35 @@ export default function ListSetter({
   );
   const nested = item ?? types.item;
 
-  // restrictions.max_length = fixed number of slots, otherwise the player adds
-  // and removes items.
-  const fixed: number | undefined = restrictions.max_length;
+  // The number of slots and the possible options can depend on another step
+  // (e.g. the skills offered by the chosen class).
+  const dependency = resolveDependency(restrictions, components);
+  const taken = takenElsewhere(restrictions, components);
+
+  // Fixed number of slots: given by the dependency, else by min_length ===
+  // max_length, otherwise the player adds and removes items.
+  const fixed: number | undefined = dependency?.count ?? restrictions.max_length;
   const minLength: number = restrictions.min_length ?? 1;
   const current: unknown[] = Array.isArray(component[name]) ? component[name] : [];
   const count: number = fixed ?? Math.max(current.length, minLength, 1);
   const items = Array.from({ length: count }, (_, i) => current[i]);
+
+  // The required number changed (e.g. another class): drop the extra values.
+  const dependentCount = dependency?.count;
+  useEffect(() => {
+    if (dependentCount !== undefined && current.length > dependentCount) {
+      setter({ ...component, [name]: current.slice(0, dependentCount) });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dependentCount, current.length]);
+
+  if (fixed === 0) {
+    return <p className="ts-note">Rien à choisir ici.</p>;
+  }
+
+  if (dependency?.waiting) {
+    return <p className="ts-note">Choisis d'abord l'étape dont dépend cette liste.</p>;
+  }
 
   if (!nested) {
     return (
@@ -71,26 +95,44 @@ export default function ListSetter({
     setter({ ...component, [name]: next });
   };
 
-  const renderItem = (value: unknown, index: number) => (
+  const renderItem = (value: unknown, index: number) => {
+    // Options already taken by the other fields (or other steps) are hidden.
+    const exclude = [
+      ...taken,
+      ...(restrictions.unique ? items.flatMap((v, i) => (i === index ? [] : asValues(v))) : []),
+    ];
+    const slotInterface: typeof itemInterface = {
+      ...itemInterface,
+      restrictions: {
+        ...itemInterface.restrictions,
+        ...(dependency?.from && { only: dependency.from }),
+        ...(exclude.length > 0 && { exclude }),
+      },
+    };
+    return (
     <Component
       component={{ [itemName]: value }}
       setter={(data: Record<string, unknown>) => updateAt(index, data[itemName])}
-      type_interface={itemInterface}
+      type_interface={slotInterface}
       components={components}
       skipValidation
     />
-  );
+    );
+  };
 
   // Lists without a fixed size (no max_length) can grow and shrink.
   const variable = fixed === undefined;
+  const canAdd = dependency?.max === undefined || items.length < dependency.max;
   const controls = variable ? (
     <div className="ts-list-actions" style={{ display: "flex", gap: "0.5rem", marginTop: "0.5rem" }}>
-      <button
-        type="button"
-        onClick={() => setter({ ...component, [name]: [...items, undefined] })}
-      >
-        + Ajouter
-      </button>
+      {canAdd && (
+        <button
+          type="button"
+          onClick={() => setter({ ...component, [name]: [...items, undefined] })}
+        >
+          + Ajouter
+        </button>
+      )}
       {items.length > minLength && (
         <button
           type="button"
