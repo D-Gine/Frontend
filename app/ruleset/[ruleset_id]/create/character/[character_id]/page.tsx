@@ -434,6 +434,9 @@ function useClipped<T extends HTMLElement>() {
   return [ref, clipped] as const;
 }
 
+/** The block whose text is the name of the character (required to forge). */
+const NAME_BLOCK_ID = "player";
+
 function BlockCard({
   block,
   nodes,
@@ -503,7 +506,7 @@ function BlockCard({
       className={cx(
         "sheet-panel sheet-block",
         block.variant && `sheet-block--${block.variant}`,
-        block.optional && "sheet-block--optional",
+        block.optional && block.id !== NAME_BLOCK_ID && "sheet-block--optional",
         unlocked ? "sheet-unlock" : "sheet-block--locked",
         releasing && "sheet-block--releasing",
         active && "sheet-active",
@@ -1208,15 +1211,22 @@ export default function CharacterCreation({
   const [stepError, setStepError] = useState<string | null>(null);
   const [forgeError, setForgeError] = useState<string | null>(null);
   const [advancing, setAdvancing] = useState(false);
-  const [characterName, setCharacterName] = useState("");
   const [nodeErrors, setNodeErrors] = useState<Record<string, string>>({});
-  const nameRef = useRef<HTMLInputElement>(null);
   // Values computed by the rules from the steps validated so far.
   const [derived, setDerived] = useState<Derived>({});
   const previewSeq = useRef(0);
   // What the free steps held when they were validated (or started with). Only
   // this is sent: what is typed and not validated is dropped on close.
   const [committed, setCommitted] = useState<Record<string, node["comp"]>>({});
+  // The sheet has no separate field for the name of the character: it is the
+  // text of the "name" block (see NAME_BLOCK_ID).
+  const nameNodeId = dashboard.blocks.find((b) => b.id === NAME_BLOCK_ID)?.free?.node_id;
+  const nameOf = (c: Record<string, node["comp"]>) => {
+    const comp = nameNodeId ? c[nameNodeId] : undefined;
+    const text = comp ? Object.values(comp).find((v): v is string => typeof v === "string") : undefined;
+    return (text ?? "").trim();
+  };
+  const characterName = nameOf(committed);
   // Steps of the path validated so far (what the preview is computed from).
   const validatedRef = useRef<string[]>([]);
 
@@ -1366,7 +1376,7 @@ export default function CharacterCreation({
   const requiredFree = useMemo(
     () =>
       dashboard.blocks.flatMap((b) =>
-        b.free?.required
+        b.free?.required || (b.free && b.id === NAME_BLOCK_ID)
           ? [{ id: b.free.node_id, name: b.name, block_id: b.id }]
           : [],
       ),
@@ -1451,7 +1461,7 @@ export default function CharacterCreation({
     previewDerived(
       ruleset_id,
       character_id,
-      characterName.trim(),
+      nameOf(free),
       [...validatedPath, ...sent.ids],
       sent.nodes,
     ).then((d) => {
@@ -1565,7 +1575,6 @@ export default function CharacterCreation({
     missingParts.push("complete every list");
   for (const r of requiredFree)
     if (!committed[r.id]) missingParts.push(`fill ${r.name}`);
-  if (!characterName.trim()) missingParts.push("name your character");
   const canForge = missingParts.length === 0;
 
   // What is left to do before forging, as links to the place to do it.
@@ -1597,15 +1606,7 @@ export default function CharacterCreation({
   for (const r of requiredFree)
     if (!committed[r.id])
       todo.push({ key: r.id, label: `Remplir : ${r.name}`, go: () => setOpenBlock(r.block_id) });
-  if (!characterName.trim())
-    todo.push({
-      key: "name",
-      label: "Nommer le personnage",
-      go: () => {
-        nameRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-        nameRef.current?.focus();
-      },
-    });
+
   const forge = async () => {
     if (!canForge || advancing) return;
     setAdvancing(true);
@@ -1659,18 +1660,6 @@ export default function CharacterCreation({
             <span>◆</span>
           </div>
           <h1 className="sheet-title">Character Sheet</h1>
-          <label className="mt-4 flex items-center justify-center gap-3">
-            <span className="sheet-field-label">Character name</span>
-            <input
-              ref={nameRef}
-              type="text"
-              value={characterName}
-              maxLength={64}
-              placeholder="Name your character"
-              onChange={(e) => setCharacterName(e.target.value)}
-              className="w-64 rounded-sm border border-current/40 bg-transparent px-3 py-1 text-center"
-            />
-          </label>
         </header>
 
         <main id="main-content" className="sheet-main">
