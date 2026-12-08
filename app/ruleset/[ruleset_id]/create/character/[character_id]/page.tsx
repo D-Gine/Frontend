@@ -410,6 +410,13 @@ function getDerivedRows(block: Block, derived: Derived) {
   });
 }
 
+/** Each locked block gets its own arrangement of vines, stable for a given block. */
+function vineVariant(id: string): number {
+  let h = 5381;
+  for (let i = 0; i < id.length; i++) h = (h * 33 + id.charCodeAt(i)) >>> 0;
+  return h % 6;
+}
+
 function BlockCard({
   block,
   nodes,
@@ -539,7 +546,7 @@ function BlockCard({
         </>
       ) : (
         <>
-          <span className="sheet-bonds" aria-hidden>
+          <span className={`sheet-bonds sheet-bonds--v${vineVariant(block.id)}`} aria-hidden>
             {["top", "left", "right", "h1", "h2", "h3", "h4", "h5"].map((part) => (
               <span key={part} className={`sheet-vine sheet-vine--${part}`} />
             ))}

@@ -334,6 +334,47 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
 .sheet-vine--h4 { left: 76%; width: 42cqh; background-image: var(--vc); background-position: 20% center; }
 .sheet-vine--h5 { left: 93%; width: 20cqh; background-image: var(--vb); background-position: 5% center; }
 
+/* six arrangements, so that neighbouring blocks do not grow the same way */
+.sheet-bonds--v1 .sheet-vine--top { background-position: 35% center; }
+.sheet-bonds--v1 .sheet-vine--right,
+.sheet-bonds--v1 .sheet-vine--h2,
+.sheet-bonds--v1 .sheet-vine--h5 { display: none; }
+.sheet-bonds--v1 .sheet-vine--h1 { left: 8%; width: 40cqh; }
+.sheet-bonds--v1 .sheet-vine--h3 { left: 45%; width: 34cqh; }
+.sheet-bonds--v1 .sheet-vine--h4 { left: 88%; width: 30cqh; }
+
+.sheet-bonds--v2 .sheet-vine--top { background-position: 70% center; }
+.sheet-bonds--v2 .sheet-vine--h4,
+.sheet-bonds--v2 .sheet-vine--h5 { display: none; }
+.sheet-bonds--v2 .sheet-vine--left { width: 55cqh; }
+.sheet-bonds--v2 .sheet-vine--h1 { left: 22%; width: 18cqh; }
+.sheet-bonds--v2 .sheet-vine--h2 { left: 48%; width: 44cqh; }
+.sheet-bonds--v2 .sheet-vine--h3 { left: 70%; width: 22cqh; }
+
+.sheet-bonds--v3 .sheet-vine--top { background-position: 15% center; }
+.sheet-bonds--v3 .sheet-vine--h2 { display: none; }
+.sheet-bonds--v3 .sheet-vine--left { width: 45cqh; }
+.sheet-bonds--v3 .sheet-vine--right { width: 60cqh; }
+.sheet-bonds--v3 .sheet-vine--h1 { left: 7%; width: 32cqh; }
+.sheet-bonds--v3 .sheet-vine--h3 { left: 38%; width: 20cqh; }
+.sheet-bonds--v3 .sheet-vine--h4 { left: 62%; width: 46cqh; }
+.sheet-bonds--v3 .sheet-vine--h5 { left: 90%; width: 28cqh; }
+
+.sheet-bonds--v4 .sheet-vine--top { background-position: 85% center; }
+.sheet-bonds--v4 .sheet-vine--left,
+.sheet-bonds--v4 .sheet-vine--h5 { display: none; }
+.sheet-bonds--v4 .sheet-vine--h1 { left: 56%; width: 36cqh; }
+.sheet-bonds--v4 .sheet-vine--h2 { left: 68%; width: 22cqh; }
+.sheet-bonds--v4 .sheet-vine--h3 { left: 80%; width: 44cqh; }
+.sheet-bonds--v4 .sheet-vine--h4 { left: 92%; width: 26cqh; }
+
+.sheet-bonds--v5 .sheet-vine--top { background-position: 55% center; }
+.sheet-bonds--v5 .sheet-vine--h1,
+.sheet-bonds--v5 .sheet-vine--h3,
+.sheet-bonds--v5 .sheet-vine--h5 { display: none; }
+.sheet-bonds--v5 .sheet-vine--h2 { left: 30%; width: 46cqh; }
+.sheet-bonds--v5 .sheet-vine--h4 { left: 72%; width: 34cqh; }
+
 /* the title is a small plaque in front of the chains */
 .sheet-block--locked .sheet-block-head { position: relative; z-index: 3; max-width: 100%; }
 .sheet-block--locked .sheet-block-title {
