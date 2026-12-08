@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { getChooser } from "./choosers";
+import OptionDetail from "./choosers/OptionDetail";
 import { resolveIcon } from "./choosers/icons";
 import { sameValue, toOption } from "./choosers/types";
 import { resolveDependency, takenElsewhere } from "./dependent_choices";
@@ -65,6 +66,7 @@ export default function EnumSetter({
   });
 
   const Chooser = getChooser(restrictions.display);
+  const picked = invalid ? undefined : choices.find((option) => sameValue(option, value));
 
   return (
     <div className="ts-field">
@@ -78,6 +80,7 @@ export default function EnumSetter({
       ) : (
         !loading && !error && <p className="ts-note">Aucune option disponible</p>
       )}
+      {picked && <OptionDetail option={picked} />}
       {loading && <p className="ts-note">chargement…</p>}
       {error && (
         <p className="ts-note ts-note--error" role="alert">
