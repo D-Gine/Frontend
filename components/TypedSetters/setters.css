@@ -339,7 +339,8 @@
 .ts-slides .ts-arrow { align-self: center; }
 .ts-slide {
   min-width: 0;
-  height: min(28rem, 62vh);
+  position: relative;
+  height: clamp(22rem, calc(80vh - 14rem), 46rem);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -353,11 +354,12 @@
 /* the text scrolls, the Choose button stays visible at the bottom of the slide */
 .ts-slide-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .ts-slide-foot {
-  flex: none;
-  padding: 10px 22px 14px;
-  border-top: 1px solid var(--ts-line);
-  background: color-mix(in srgb, var(--ts-accent) 4%, var(--ts-paper));
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  z-index: 1;
 }
+.ts-slide .ts-detail-head { padding-right: 8.5rem; }
 .ts-slide--chosen {
   border: 2px solid var(--ts-accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ts-accent) 18%, transparent);
@@ -367,9 +369,14 @@
   border: 0;
   background: none;
   animation: none;
-  padding: 20px 22px;
+  gap: 10px;
+  padding: 14px 20px;
 }
-.ts-slide .ts-detail--art { grid-template-columns: minmax(10rem, 16rem) minmax(0, 1fr); }
+.ts-slide .ts-detail-main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 22px; align-content: start; }
+.ts-slide .ts-detail-main > :not(.ts-detail-section) { grid-column: 1 / -1; }
+.ts-slide .ts-detail-facts { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 6px 18px; padding-top: 8px; }
+.ts-slide .ts-detail-section { padding-top: 8px; }
+.ts-slide .ts-detail--art { grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr); gap: 18px; }
 .ts-slide .ts-detail--art .ts-detail-art { max-height: min(22rem, 52vh); }
 @keyframes ts-slide-in-next { from { opacity: 0; transform: translateX(28px); } }
 @keyframes ts-slide-in-prev { from { opacity: 0; transform: translateX(-28px); } }
@@ -380,7 +387,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 10px 26px;
+  padding: 8px 24px;
   border: 1px solid var(--ts-accent);
   border-radius: 2px;
   background: var(--ts-accent);
@@ -424,3 +431,15 @@
   .ts-slides .ts-arrow { width: 36px; height: 36px; }
   .ts-slide .ts-detail--art { grid-template-columns: 1fr; }
 }
+
+/* The carousel fills what is left of the modal under its title: the texts rarely
+   need to scroll. The level sits on one line under the carousel. */
+.ts-dict:has(.ts-slides) > .ts-subfield:has(.ts-stepper) { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.sheet-modal:has(.ts-slides):has(.ts-stepper) .ts-slide { height: clamp(20rem, calc(80vh - 19.2rem), 46rem); }
+.ts-slide .ts-detail-fact dd { font-size: .9rem; line-height: 1.25; }
+.sheet-modal:has(.ts-slides) .sheet-advance { bottom: 8px; margin-bottom: 8px; }
+.sheet-modal:has(.ts-slides) .sheet-modal-body > section { padding-top: 14px; }
+@media (max-width: 640px) { .ts-slide .ts-detail-main { grid-template-columns: minmax(0, 1fr); } }
+.sheet-modal:has(.ts-slides) .sheet-field-body { padding-block: 6px; }
+.sheet-modal:has(.ts-slides) .sheet-field { margin-bottom: 6px; }
+.ts-slide .ts-detail-section p { font-size: .9rem; line-height: 1.35; }
