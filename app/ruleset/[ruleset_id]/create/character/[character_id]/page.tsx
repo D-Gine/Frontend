@@ -454,6 +454,19 @@ function BlockCard({
   const unlocked = loaded.length > 0 || derivedRows.length > 0;
   const [contentRef, clipped] = useClipped<HTMLElement>();
 
+  // When a block unlocks while the page is open, its vines fall away.
+  const wasUnlocked = useRef(unlocked);
+  const [releasing, setReleasing] = useState(false);
+  useEffect(() => {
+    if (unlocked && !wasUnlocked.current) {
+      wasUnlocked.current = true;
+      setReleasing(true);
+      const timer = setTimeout(() => setReleasing(false), 1300);
+      return () => clearTimeout(timer);
+    }
+    wasUnlocked.current = unlocked;
+  }, [unlocked]);
+
   const filled = loaded.filter(({ node: n }) => isFilled(n)).length;
   const single =
     block.components.length === 1 && loaded.length + derivedRows.length === 1;
@@ -472,6 +485,18 @@ function BlockCard({
   const display =
     statsCard ||
     (onlyNode && (single || isStatNode(loaded[0].node)) && block.variant !== "bar");
+  const complete = loaded.length > 0 && filled === loaded.length && errors.length === 0;
+
+  const vines = (extra?: string) => (
+    <span
+      className={cx("sheet-bonds", `sheet-bonds--v${vineVariant(block.id)}`, extra)}
+      aria-hidden
+    >
+      {["top", "left", "right", "h1", "h2", "h3", "h4", "h5", "r1", "r2"].map((part) => (
+        <span key={part} className={`sheet-vine sheet-vine--${part}`} />
+      ))}
+    </span>
+  );
 
   return (
     <article
@@ -480,6 +505,7 @@ function BlockCard({
         block.variant && `sheet-block--${block.variant}`,
         block.optional && "sheet-block--optional",
         unlocked ? "sheet-unlock" : "sheet-block--locked",
+        releasing && "sheet-block--releasing",
         active && "sheet-active",
         display && "sheet-block--display",
         errors.length > 0 && "sheet-block--error",
@@ -499,6 +525,16 @@ function BlockCard({
           </span>
         )}
       </div>
+
+      {complete && (
+        <span className="sheet-seal" title="Étape terminée">
+          <svg viewBox="0 0 24 24" aria-hidden>
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+          </svg>
+          <span className="sr-only">Étape terminée</span>
+        </span>
+      )}
+      {unlocked && releasing && vines("sheet-bonds--falling")}
 
       {errors.length > 0 && (
         <span className="sheet-block-error" title={errors.join("\n")}>
@@ -564,11 +600,7 @@ function BlockCard({
         </>
       ) : (
         <>
-          <span className={`sheet-bonds sheet-bonds--v${vineVariant(block.id)}`} aria-hidden>
-            {["top", "left", "right", "h1", "h2", "h3", "h4", "h5", "r1", "r2"].map((part) => (
-              <span key={part} className={`sheet-vine sheet-vine--${part}`} />
-            ))}
-          </span>
+          {vines()}
           <span className="sr-only">Locked</span>
         </>
       )}
