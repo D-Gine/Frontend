@@ -99,6 +99,26 @@ export function resolveIcon(option: Option, icons: Record<string, string> = {}) 
   );
 }
 
+// Illustrations (public/images/dnd) of the classes, the races and the
+// backgrounds. Only the ones that exist are listed.
+const ART: Record<string, "classes" | "races" | "backgrounds"> = {
+  ...Object.fromEntries(
+    ["barbarian", "bard", "cleric", "druid", "fighter", "monk", "paladin", "ranger", "rogue", "sorcerer", "warlock", "wizard"].map(
+      (slug) => [slug, "classes"],
+    ),
+  ),
+  ...Object.fromEntries(
+    ["dragonborn", "dwarf", "elf", "gnome", "half-orc", "halfling", "human", "tiefling"].map((slug) => [slug, "races"]),
+  ),
+  acolyte: "backgrounds",
+};
+
+export function artFor(label: string): string | undefined {
+  const slug = slugOf(label);
+  const folder = ART[slug];
+  return folder ? `/images/dnd/${folder}/${slug}.webp` : undefined;
+}
+
 // An emblem is a mask filled with the accent color of the sheet.
 export function Glyph({ icon, className }: { icon?: string; className?: string }) {
   if (!icon || !GLYPH_PATH.test(icon)) return null;
