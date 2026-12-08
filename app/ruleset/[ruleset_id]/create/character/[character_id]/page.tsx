@@ -547,7 +547,7 @@ function BlockCard({
       ) : (
         <>
           <span className={`sheet-bonds sheet-bonds--v${vineVariant(block.id)}`} aria-hidden>
-            {["top", "left", "right", "h1", "h2", "h3", "h4", "h5"].map((part) => (
+            {["top", "left", "right", "h1", "h2", "h3", "h4", "h5", "r1", "r2"].map((part) => (
               <span key={part} className={`sheet-vine sheet-vine--${part}`} />
             ))}
           </span>
