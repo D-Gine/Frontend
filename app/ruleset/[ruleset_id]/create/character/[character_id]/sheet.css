@@ -327,7 +327,7 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
 }
 /* ... and the strands start from them: hanging from the top vine, climbing from the bottom one */
 .sheet-vine--h1, .sheet-vine--h2, .sheet-vine--h3, .sheet-vine--h4, .sheet-vine--h5 {
-  top: 0; transform-origin: 0 50%; transform: rotate(90deg);
+  top: calc(var(--vh) * -.4); transform-origin: 0 50%; transform: rotate(90deg);
 }
 .sheet-vine--u1, .sheet-vine--u3 {
   top: calc(100% - var(--vh) * .65); transform-origin: 0 50%; transform: rotate(-90deg);
