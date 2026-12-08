@@ -139,6 +139,25 @@
 @media (prefers-reduced-motion: reduce) {
   .ts-detail { animation: none; }
 }
+.ts-detail-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ts-detail-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 4px 8px rgba(40, 25, 10, .3));
+}
+/* illustration beside the text */
+.ts-detail--art {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.ts-detail--art .ts-detail-art { max-height: 20rem; object-fit: contain; }
+@media (max-width: 640px) {
+  .ts-detail--art { grid-template-columns: 1fr; }
+  .ts-detail--art .ts-detail-art { justify-self: center; width: 13rem; }
+}
 .ts-detail-head { display: flex; align-items: center; gap: 16px; }
 .ts-detail-glyph { flex: none; width: 84px; height: 84px; }
 .ts-detail-title {
