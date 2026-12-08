@@ -425,7 +425,7 @@ function useClipped<T extends HTMLElement>() {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const check = () => setClipped(el.scrollHeight > el.clientHeight + 2);
+    const check = () => setClipped(el.scrollHeight > el.clientHeight + 10);
     check();
     const observer = new ResizeObserver(check);
     observer.observe(el);

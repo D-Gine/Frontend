@@ -29,6 +29,8 @@ const RULES: Rule[] = [
   [/a cantrip can only be chosen once/i, () => "Un même tour de magie ne peut être choisi qu'une fois."],
   [/a spell can only be chosen once/i, () => "Un même sort ne peut être choisi qu'une fois."],
   [/a class can only be listed once/i, () => "Une classe ne peut apparaître qu'une fois."],
+  [/class levels add up to (\d+) but the character level is (\d+)/i, (m) =>
+    `Les niveaux de classe font ${m[1]} alors que le personnage est niveau ${m[2]} : fais correspondre les deux.`],
   [/classes levels sum cannot be higher than the character level/i, () =>
     "La somme des niveaux de classe dépasse le niveau du personnage."],
   [/hit points must be between (\d+) and (\d+)/i, (m) =>
