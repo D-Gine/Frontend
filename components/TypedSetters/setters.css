@@ -339,7 +339,7 @@
 .ts-slides .ts-arrow { align-self: center; }
 .ts-slide {
   min-width: 0;
-  max-height: min(62vh, 30rem);
+  height: min(26rem, 60vh);
   overflow-y: auto;
   border: 1px solid var(--ts-line);
   border-radius: 3px;
@@ -360,7 +360,7 @@
   padding: 20px 22px;
 }
 .ts-slide .ts-detail--art { grid-template-columns: minmax(10rem, 16rem) minmax(0, 1fr); }
-.ts-slide .ts-detail--art .ts-detail-art { max-height: 26rem; }
+.ts-slide .ts-detail--art .ts-detail-art { max-height: min(22rem, 52vh); }
 @keyframes ts-slide-in-next { from { opacity: 0; transform: translateX(28px); } }
 @keyframes ts-slide-in-prev { from { opacity: 0; transform: translateX(-28px); } }
 @media (prefers-reduced-motion: reduce) {

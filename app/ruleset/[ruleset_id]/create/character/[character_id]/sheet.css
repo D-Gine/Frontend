@@ -514,7 +514,7 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
   background: radial-gradient(circle at 35% 30%, #c0493f, var(--seal) 55%, #5a100c);
   box-shadow: 0 2px 6px rgba(0, 0, 0, .35), inset 0 0 0 5px rgba(0, 0, 0, .12);
 }
-.sheet-modal-head > div { display: flex; flex-direction: column-reverse; }
+.sheet-modal-head > div { display: flex; flex-direction: column; gap: 3px; }
 .sheet-modal-title {
   font-family: var(--font-heading);
   font-size: 1.75rem;

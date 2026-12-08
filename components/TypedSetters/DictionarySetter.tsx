@@ -58,9 +58,12 @@ function InterfaceDictionary({
         if (!fieldType) return null;
         const sub = withOverrides({ ...fieldType, name: field }, restrictions, field);
         const Component = TypeComponents[sub.base];
+        // a label is useless on a dictionary of one field or on a big carousel,
+        // which carries the name of the choice itself
+        const labelled = Object.keys(fields).length > 1 && sub.restrictions?.display !== "slides";
         return (
           <div key={field} className="ts-subfield">
-            <span className="ts-subfield-label">{fieldLabel(field)}</span>
+            {labelled && <span className="ts-subfield-label">{fieldLabel(field)}</span>}
             {Component ? (
               <Component
                 component={{ [field]: value[field] }}
