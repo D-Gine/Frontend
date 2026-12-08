@@ -254,7 +254,7 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
   display: -webkit-box;
   overflow-wrap: anywhere;
   white-space: normal;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
 }
 /* the items of a list, one per line (the class had no style, so they ran together) */
@@ -263,7 +263,7 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
 .sheet-seal ~ .sheet-rows { padding-right: 24px; }
 .sheet-seal ~ .sheet-display { padding-inline: 24px; }
 .sheet-row-val--wrap {
-  font-size: 1.25rem;
+  font-size: 1.05rem;
   line-height: 1.3;
   overflow-wrap: anywhere;
   text-overflow: clip;
@@ -1016,13 +1016,13 @@ html[data-contrast="high"] .hero {
 .sv-stat-label {
   max-width: 100%;
   font-family: var(--font-heading);
-  font-size: .62rem;
+  font-size: .56rem;
   font-weight: 700;
-  letter-spacing: .08em;
+  letter-spacing: .04em;
   line-height: 1.15;
   text-align: center;
   text-transform: uppercase;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
   color: var(--sheet-caption);
 }
 
