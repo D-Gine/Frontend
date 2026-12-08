@@ -13,6 +13,12 @@ import { fieldLabel } from "./field_labels";
 
 type Meta = { [key: string]: any };
 
+// "animal_handling" -> "Animal handling"
+function humanKey(key: string) {
+  const text = key.replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 function isEmpty(v: unknown) {
   return v === undefined || v === null || v === "";
 }
@@ -45,7 +51,7 @@ function DictionaryText({
   const dict: Record<string, any> = typeof value === "object" ? value : {};
 
   if (!hasInterface(metadata)) {
-    const entries = Object.entries(dict).map(([k, v]) => `${k}: ${String(v)}`);
+    const entries = Object.entries(dict).map(([k, v]) => `${humanKey(k)}: ${String(v)}`);
     return stacked ? (
       <>
         {entries.map((e) => (

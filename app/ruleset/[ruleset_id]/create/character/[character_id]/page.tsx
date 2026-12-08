@@ -329,7 +329,9 @@ function isStatNode(n: node) {
 
 function isCollection(n: node): boolean {
   const base = n.component_types?.[0]?.base;
-  return base === "dictionary" || base === "list";
+  if (base === "dictionary" || base === "list") return true;
+  // a step with several types holds its values as an object or a list
+  return Object.values(n.comp ?? {}).some((v) => v !== null && typeof v === "object");
 }
 
 function hasValue(v: unknown): boolean {
@@ -434,6 +436,9 @@ function useClipped<T extends HTMLElement>() {
   return [ref, clipped] as const;
 }
 
+/** Blocks that no step feeds: they show 0 (nothing is filled at the creation). */
+const ZERO_BLOCK_IDS = ["death_saves"];
+
 /** The block whose text is the name of the character (required to forge). */
 const NAME_BLOCK_ID = "player";
 
@@ -454,7 +459,8 @@ function BlockCard({
 }) {
   const loaded = getBlockNodes(block, nodes);
   const derivedRows = getDerivedRows(block, derived);
-  const unlocked = loaded.length > 0 || derivedRows.length > 0;
+  const zero = loaded.length === 0 && derivedRows.length === 0 && ZERO_BLOCK_IDS.includes(block.id);
+  const unlocked = loaded.length > 0 || derivedRows.length > 0 || zero;
   const [contentRef, clipped] = useClipped<HTMLElement>();
 
   // When a block unlocks while the page is open, its vines fall away.
@@ -549,7 +555,11 @@ function BlockCard({
 
       {unlocked ? (
         <>
-          {display ? (
+          {zero ? (
+            <div className="sheet-display">
+              <span className="sv-number">0</span>
+            </div>
+          ) : display ? (
             <div ref={contentRef as React.RefObject<HTMLDivElement>} className={cx("sheet-display", clipped && "is-clipped")}>
               {statsCard && statNode ? (
                 <CardStats
