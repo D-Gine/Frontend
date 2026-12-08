@@ -113,10 +113,14 @@ const ART: Record<string, "classes" | "races" | "backgrounds"> = {
   acolyte: "backgrounds",
 };
 
+// Races without their own illustration borrow another one for now.
+const ART_FALLBACK: Record<string, string> = { "half-elf": "elf" };
+
 export function artFor(label: string): string | undefined {
   const slug = slugOf(label);
-  const folder = ART[slug];
-  return folder ? `/images/dnd/${folder}/${slug}.webp` : undefined;
+  const file = ART_FALLBACK[slug] ?? slug;
+  const folder = ART[file];
+  return folder ? `/images/dnd/${folder}/${file}.webp` : undefined;
 }
 
 // An emblem is a mask filled with the accent color of the sheet.
