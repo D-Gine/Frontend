@@ -56,24 +56,24 @@ export default function ListSetter({
   }, [dependentCount, dependentMax, current.length]);
 
   if (fixed === 0) {
-    return <p className="ts-note">Rien à choisir ici.</p>;
+    return <p className="ts-note">Nothing to choose here.</p>;
   }
 
   if (dependency?.waiting) {
-    return <p className="ts-note">Choisis d'abord l'étape dont dépend cette liste.</p>;
+    return <p className="ts-note">Fill in the step this list depends on first.</p>;
   }
 
   if (!nested) {
     return (
       <p className="ts-note">
-        {error ?? (loading ? "chargement…" : "Type des éléments inconnu")}
+        {error ?? (loading ? "loading…" : "Unknown item type")}
       </p>
     );
   }
 
   const Component = TypeComponents[nested.base];
   if (!Component) {
-    return <p className="ts-note">Type non supporté : {String(nested.base)}</p>;
+    return <p className="ts-note">Unsupported type: {String(nested.base)}</p>;
   }
   const itemName = nested.name ?? nested.base;
 

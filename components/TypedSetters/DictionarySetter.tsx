@@ -47,7 +47,7 @@ function InterfaceDictionary({
 
   return (
     <div className={restrictions.display === "grid" ? "ts-dict ts-dict--grid" : "ts-dict"}>
-      {loading && <p className="ts-note">chargement…</p>}
+      {loading && <p className="ts-note">loading…</p>}
       {error && (
         <p className="ts-note ts-note--error" role="alert">
           {error}
@@ -72,7 +72,7 @@ function InterfaceDictionary({
                 components={components}
               />
             ) : (
-              <p className="ts-note">Type non supporté : {String(sub.base)}</p>
+              <p className="ts-note">Unsupported type: {String(sub.base)}</p>
             )}
           </div>
         );
@@ -122,14 +122,14 @@ function FreeDictionary({
         <div key={i} className="ts-row">
           <input
             className="ts-input"
-            aria-label={`Clé ${i + 1}`}
-            placeholder="clé"
+            aria-label={`Key ${i + 1}`}
+            placeholder="key"
             value={row.key}
             onChange={(e) => update(i, { key: e.target.value })}
           />
           <input
             className="ts-input"
-            aria-label={`Valeur ${i + 1}`}
+            aria-label={`Value ${i + 1}`}
             placeholder="valeur"
             value={row.value}
             onChange={(e) => update(i, { value: e.target.value })}
@@ -137,7 +137,7 @@ function FreeDictionary({
           <button
             type="button"
             className="ts-icon-btn"
-            aria-label={`Supprimer la ligne ${i + 1}`}
+            aria-label={`Delete row ${i + 1}`}
             onClick={() => commit(rows.filter((_, j) => j !== i))}
           >
             <X size={18} aria-hidden />

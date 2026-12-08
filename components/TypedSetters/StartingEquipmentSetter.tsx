@@ -193,7 +193,7 @@ function Guided({
   return (
     <div className="ts-dict ts-guide">
       <div className="ts-subfield">
-        <span className="ts-subfield-label">Équipement fourni</span>
+        <span className="ts-subfield-label">Equipment provided</span>
         <p className="ts-guide-fixed">
           {Object.entries(fixed)
             .map(([id, n]) => `${n > 1 ? `${n} × ` : ""}${label(id)}`)
@@ -207,7 +207,7 @@ function Guided({
         return (
           <div key={g} className="ts-subfield">
             <span className="ts-subfield-label">
-              {options.length > 1 ? `Choix ${g + 1}` : "À choisir"}
+              {options.length > 1 ? `Choix ${g + 1}` : "To choose"}
             </span>
             {options.length > 1 &&
               options.map((option, o) => (
@@ -268,10 +268,10 @@ export default function StartingEquipmentSetter(props: TypedSetter) {
   const background = components?.[guide.background_template];
 
   if (typeof classId !== "string") {
-    return <p className="ts-note">Choisis d'abord ta classe.</p>;
+    return <p className="ts-note">Choose your class first.</p>;
   }
   if (!guide.classes[classId]) {
-    return <p className="ts-note">Pas d'équipement de départ défini pour cette classe.</p>;
+    return <p className="ts-note">No starting equipment defined for this class.</p>;
   }
   const backgroundId = typeof background === "string" ? background : undefined;
   // a new class or background starts the choices again
