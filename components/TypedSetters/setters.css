@@ -481,6 +481,8 @@
 .ts-slide .ts-detail--art:has(.ts-detail-art:is([src*="/races/"], [src*="/backgrounds/"])) .ts-detail-main > :not(.ts-detail-head) {
   max-width: 55%;
 }
+/* a background has a long text: its column is wider */
+.ts-slide .ts-detail--art:has(.ts-detail-art[src*="/backgrounds/"]) .ts-detail-main > :not(.ts-detail-head) { max-width: 76%; }
 
 /* the traits of a race: a small icon each */
 .ts-traits { display: flex; flex-wrap: wrap; gap: 5px 6px; margin: 2px 0 0; padding: 0; list-style: none; }
