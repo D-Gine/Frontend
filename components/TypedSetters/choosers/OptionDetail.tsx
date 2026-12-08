@@ -32,7 +32,7 @@ export default function OptionDetail({ option, footer }: { option: Option; foote
         {facts.length > 0 && (
           <dl className="ts-detail-facts">
             {facts.map((fact) => (
-              <div key={fact.label} className="ts-detail-fact">
+              <div key={fact.label} className={`ts-detail-fact${fact.value.length > 60 ? " ts-detail-fact--wide" : ""}`}>
                 <dt>{fact.label}</dt>
                 <dd>{fact.value}</dd>
               </div>
