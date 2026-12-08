@@ -542,6 +542,8 @@ function BlockCard({
           <span className="sheet-bonds" aria-hidden>
             <span className="sheet-chain sheet-chain--a" />
             <span className="sheet-chain sheet-chain--b" />
+            <span className="sheet-chain sheet-chain--c" />
+            <span className="sheet-chain sheet-chain--d" />
           </span>
           <span className="sr-only">Locked</span>
         </>
