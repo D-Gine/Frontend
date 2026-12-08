@@ -1,4 +1,4 @@
-import { Glyph, artFor, glyphCredit } from "./icons";
+import { Glyph, artFor, glyphCredit, traitIcon } from "./icons";
 import { parseDescription } from "./description";
 import { cleanLabel, type Option } from "./types";
 import type { ReactNode } from "react";
@@ -32,9 +32,25 @@ export default function OptionDetail({ option, footer }: { option: Option; foote
         {facts.length > 0 && (
           <dl className="ts-detail-facts">
             {facts.map((fact) => (
-              <div key={fact.label} className={`ts-detail-fact${fact.value.length > 60 ? " ts-detail-fact--wide" : ""}`}>
+              <div key={fact.label} className={`ts-detail-fact${fact.value.length > 60 || fact.label.toLowerCase() === "traits" ? " ts-detail-fact--wide" : ""}`}>
                 <dt>{fact.label}</dt>
-                <dd>{fact.value}</dd>
+                {fact.label.toLowerCase() === "traits" ? (
+                  <dd>
+                    <ul className="ts-traits">
+                      {fact.value.split(",").map((name) => {
+                        const Icon = traitIcon(name);
+                        return (
+                          <li key={name} className="ts-trait">
+                            <Icon className="ts-trait-icon" aria-hidden strokeWidth={1.8} />
+                            {name.trim()}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </dd>
+                ) : (
+                  <dd>{fact.value}</dd>
+                )}
               </div>
             ))}
           </dl>

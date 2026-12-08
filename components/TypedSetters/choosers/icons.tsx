@@ -1,16 +1,39 @@
 import {
   Axe,
+  BookOpen,
+  Brain,
+  Cat,
+  Clover,
+  Crown,
+  Droplets,
+  Dumbbell,
+  Ear,
   Eye,
+  Flame,
+  Footprints,
+  Ghost,
+  Hammer,
   Hand,
+  Heart,
+  HeartPulse,
+  Languages,
   Leaf,
+  Moon,
+  Mountain,
   Music,
+  Puzzle,
   Shield,
+  ShieldCheck,
+  Skull,
   Sparkles,
+  Star,
   Sun,
   Sword,
+  Swords,
   Target,
   VenetianMask,
   Wand,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import type { Option } from "./types";
@@ -150,4 +173,47 @@ export function OptionIcon({ icon, label }: { icon?: string; label: string }) {
       )}
     </span>
   );
+}
+
+// A small icon for each trait of the SRD races; a keyword catches the others.
+const TRAIT_ICONS: Record<string, LucideIcon> = {
+  darkvision: Eye,
+  "superior darkvision": Eye,
+  "fey ancestry": Sparkles,
+  trance: Moon,
+  "keen senses": Ear,
+  "skill versatility": Puzzle,
+  "draconic ancestry": Crown,
+  "breath weapon": Flame,
+  "damage resistance": ShieldCheck,
+  "dwarven resilience": Droplets,
+  stonecunning: Mountain,
+  "dwarven combat training": Axe,
+  "dwarven toughness": Dumbbell,
+  "tool proficiency": Hammer,
+  brave: Heart,
+  "halfling nimbleness": Footprints,
+  lucky: Clover,
+  "naturally stealthy": Cat,
+  "gnome cunning": Brain,
+  "hellish resistance": ShieldCheck,
+  "infernal legacy": Ghost,
+  "savage attacks": Swords,
+  "relentless endurance": HeartPulse,
+  menacing: Skull,
+  "artificer's lore": BookOpen,
+  tinker: Wrench,
+  "elf weapon training": Sword,
+  "high elf cantrip": Wand,
+  "extra language": Languages,
+};
+
+export function traitIcon(name: string): LucideIcon {
+  const key = name.trim().toLowerCase();
+  if (TRAIT_ICONS[key]) return TRAIT_ICONS[key];
+  if (/language/.test(key)) return Languages;
+  if (/resist/.test(key)) return ShieldCheck;
+  if (/train|weapon/.test(key)) return Sword;
+  if (/cantrip|magic|spell/.test(key)) return Wand;
+  return Star;
 }
