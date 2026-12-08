@@ -256,7 +256,7 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
 
 .sheet-block--locked {
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
   border: 1px dashed var(--sheet-line);
   background: var(--sheet-locked);
   box-shadow: none;
@@ -270,6 +270,10 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
 .sheet-bonds {
   position: absolute;
   inset: 0;
+  /* the title plaque is in the middle of the block: padlock and chains
+     cross just above it */
+  --lh: clamp(24px, 32cqh, 56px);
+  --cross: calc(50cqh - 15px - var(--lh) / 2);
   container-type: size;
   overflow: hidden;
   pointer-events: none;
@@ -277,7 +281,7 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
 
 .sheet-chain {
   position: absolute;
-  top: 42%;
+  top: var(--cross);
   left: 50%;
   width: 150%;
   height: 17px;
@@ -303,10 +307,10 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
 
 .sheet-lock {
   position: absolute;
-  top: 42%;
+  top: var(--cross);
   left: 50%;
   width: auto;
-  height: clamp(26px, 54%, 58px);
+  height: var(--lh);
   aspect-ratio: 48 / 60;
   transform: translate(-50%, -50%);
   filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .45));
