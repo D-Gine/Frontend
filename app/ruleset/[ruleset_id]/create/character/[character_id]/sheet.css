@@ -249,6 +249,19 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* a value that is not a list wraps on two lines instead of being cut on one */
+.sheet-row-val:not(.sheet-row-val--wrap) {
+  display: -webkit-box;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+/* the items of a list, one per line (the class had no style, so they ran together) */
+.sv-line { display: block; }
+/* the seal of a completed step must not sit on the text */
+.sheet-seal ~ .sheet-rows { padding-right: 24px; }
+.sheet-seal ~ .sheet-display { padding-inline: 24px; }
 .sheet-row-val--wrap {
   font-size: 1.25rem;
   line-height: 1.3;
