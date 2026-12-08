@@ -410,57 +410,6 @@ function getDerivedRows(block: Block, derived: Derived) {
   });
 }
 
-// Locked block: a padlock, held by two chains (see .sheet-chain in sheet.css).
-function Padlock() {
-  return (
-    <svg className="sheet-lock" viewBox="0 0 48 60" aria-hidden focusable="false">
-      <defs>
-        {/* iron, shaded like a cylinder: dark edges, a soft light band */}
-        <linearGradient id="lock-body" gradientUnits="userSpaceOnUse" x1="7" y1="0" x2="41" y2="0">
-          <stop offset="0" stopColor="#2b2621" />
-          <stop offset=".2" stopColor="#6b6157" />
-          <stop offset=".38" stopColor="#4d463f" />
-          <stop offset=".75" stopColor="#35302a" />
-          <stop offset="1" stopColor="#1d1916" />
-        </linearGradient>
-        <linearGradient id="lock-sheen" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fff" stopOpacity=".16" />
-          <stop offset=".5" stopColor="#fff" stopOpacity="0" />
-          <stop offset="1" stopColor="#000" stopOpacity=".3" />
-        </linearGradient>
-        <filter id="lock-grain" x="0" y="0" width="100%" height="100%">
-          <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4" result="noise" />
-          <feColorMatrix in="noise" type="matrix" values="0 0 0 0 .05  0 0 0 0 .04  0 0 0 0 .03  0 0 0 1.4 -.45" />
-        </filter>
-        <clipPath id="lock-clip">
-          <path d="M10 29h28a3 3 0 0 1 3 3v23a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3V32a3 3 0 0 1 3-3z" />
-        </clipPath>
-      </defs>
-      {/* forged shackle */}
-      <path d="M14.5 31V19.5a9.5 9.5 0 0 1 19 0V31" fill="none" stroke="#14110e" strokeWidth="6.6" strokeLinecap="butt" />
-      <path d="M14.5 31V19.5a9.5 9.5 0 0 1 19 0V31" fill="none" stroke="#4c453e" strokeWidth="4.6" />
-      <path d="M13.4 31V19.5a8.4 8.4 0 0 1 16.8-1.5" fill="none" stroke="#8f8477" strokeWidth="1.1" opacity=".7" strokeLinecap="round" />
-      {/* collar where the shackle enters the body */}
-      <rect x="11" y="27.5" width="26" height="4" rx="1.4" fill="url(#lock-body)" stroke="#14110e" strokeWidth=".8" />
-      {/* body */}
-      <path d="M10 29h28a3 3 0 0 1 3 3v23a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3V32a3 3 0 0 1 3-3z" fill="url(#lock-body)" />
-      <g clipPath="url(#lock-clip)">
-        <rect x="7" y="29" width="34" height="29" filter="url(#lock-grain)" opacity=".85" />
-        <rect x="7" y="29" width="34" height="29" fill="url(#lock-sheen)" />
-        <path d="M7 34h34M7 53h34" stroke="#0f0d0b" strokeWidth=".9" opacity=".7" />
-        <path d="M7 35h34M7 54h34" stroke="#9a8f82" strokeWidth=".5" opacity=".35" />
-        <ellipse cx="14" cy="49" rx="4.5" ry="3" fill="#7a4a28" opacity=".22" />
-        <ellipse cx="35" cy="40" rx="3" ry="2.2" fill="#7a4a28" opacity=".2" />
-      </g>
-      <path d="M10 29h28a3 3 0 0 1 3 3v23a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3V32a3 3 0 0 1 3-3z" fill="none" stroke="#120f0c" strokeWidth="1.2" />
-      {/* keyhole in a worn escutcheon */}
-      <circle cx="24" cy="43" r="5.6" fill="#201b17" stroke="#8f8477" strokeWidth=".5" strokeOpacity=".5" />
-      <circle cx="24" cy="41.8" r="2.1" fill="#070605" />
-      <path d="M22.6 42.6h2.8l.8 5.2h-4.4z" fill="#070605" />
-    </svg>
-  );
-}
-
 function BlockCard({
   block,
   nodes,
@@ -593,7 +542,6 @@ function BlockCard({
           <span className="sheet-bonds" aria-hidden>
             <span className="sheet-chain sheet-chain--a" />
             <span className="sheet-chain sheet-chain--b" />
-            <Padlock />
           </span>
           <span className="sr-only">Locked</span>
         </>
