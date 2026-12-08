@@ -940,6 +940,17 @@ function NodeForm({
 
 // One modal per block. A block can hold several nodes (e.g. level and class);
 // there is one tab per node that is already unlocked.
+// "Class" under a block called "Classe": the title of the window already says it
+const plain = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z]/g, "")
+    .replace(/[es]+$/, "");
+const repeatsBlockTitle = (nodeName: string, blockName: string) =>
+  plain(nodeName) === plain(blockName);
+
 function BlockModal({
   block,
   nodes,
@@ -1124,7 +1135,9 @@ function BlockModal({
         >
           {n && activeNid && (
             <section key={activeNid}>
-              {!hasTabs && <h3 className="sheet-node-title">{n.name}</h3>}
+              {!hasTabs && !repeatsBlockTitle(n.name, block.name) && (
+                <h3 className="sheet-node-title">{n.name}</h3>
+              )}
               <NodeForm
                 nid={activeNid}
                 n={formNode ?? n}
