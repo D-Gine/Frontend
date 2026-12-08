@@ -413,33 +413,39 @@ function getDerivedRows(block: Block, derived: Derived) {
 // Locked block: a padlock, held by two chains (see .sheet-chain in sheet.css).
 function Padlock() {
   return (
-    <svg className="sheet-lock" viewBox="0 0 40 48" aria-hidden focusable="false">
+    <svg className="sheet-lock" viewBox="0 0 48 60" aria-hidden focusable="false">
       <defs>
-        <linearGradient id="padlock-gold" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ecd089" />
-          <stop offset=".55" stopColor="#b98f45" />
-          <stop offset="1" stopColor="#7d5c25" />
+        <linearGradient id="lock-iron" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#8a7f73" />
+          <stop offset=".5" stopColor="#524a42" />
+          <stop offset="1" stopColor="#2a2520" />
+        </linearGradient>
+        <linearGradient id="lock-bronze" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#d8b36a" />
+          <stop offset=".55" stopColor="#9c7b45" />
+          <stop offset="1" stopColor="#6a4f24" />
         </linearGradient>
       </defs>
-      <path
-        d="M12 22V14a8 8 0 0 1 16 0v8"
-        fill="none"
-        stroke="#4a4440"
-        strokeWidth="4.5"
-        strokeLinecap="round"
-      />
-      <path
-        d="M12 22V14a8 8 0 0 1 16 0v8"
-        fill="none"
-        stroke="#8b8179"
-        strokeWidth="1.2"
-        strokeLinecap="round"
-        transform="translate(-.8 -.8)"
-      />
-      <rect x="5" y="21" width="30" height="23" rx="4.5" fill="url(#padlock-gold)" stroke="#5a431f" strokeWidth="1.5" />
-      <rect x="8" y="24" width="24" height="3" rx="1.5" fill="#fff" opacity=".22" />
-      <circle cx="20" cy="31.5" r="3.4" fill="#2f2310" />
-      <path d="M18.6 33h2.8l.9 7h-4.6z" fill="#2f2310" />
+      {/* thick forged shackle */}
+      <path d="M14 30V19a10 10 0 0 1 20 0v11" fill="none" stroke="#14110e" strokeWidth="8" strokeLinecap="round" />
+      <path d="M14 30V19a10 10 0 0 1 20 0v11" fill="none" stroke="url(#lock-iron)" strokeWidth="5.4" strokeLinecap="round" />
+      <path d="M14 30V19a10 10 0 0 1 20 0" fill="none" stroke="#a39789" strokeWidth="1" opacity=".6" strokeLinecap="round" transform="translate(-.9 -.9)" />
+      {/* iron body, flared like an old padlock */}
+      <path d="M9 29h30l4 7v19a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V36z" fill="url(#lock-iron)" stroke="#14110e" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M7 36.5h34" stroke="url(#lock-bronze)" strokeWidth="2.6" />
+      <path d="M6 53h36" stroke="url(#lock-bronze)" strokeWidth="2.6" />
+      {/* rivets */}
+      {[[9.5, 33], [38.5, 33], [9.5, 56.5], [38.5, 56.5]].map(([cx, cy]) => (
+        <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.5" fill="#c9a35a" stroke="#4a3818" strokeWidth=".5" />
+      ))}
+      {/* bronze plate with a keyhole */}
+      <path d="M24 38.5l9 3.5v7.5q0 3-9 5.5-9-2.5-9-5.5V42z" fill="url(#lock-bronze)" stroke="#3b2c12" strokeWidth="1" />
+      <circle cx="24" cy="44.2" r="2.9" fill="#1c1409" />
+      <path d="M22.3 45.5h3.4l1 5.6h-5.4z" fill="#1c1409" />
+      {/* rust and wear */}
+      <circle cx="12" cy="45" r="2" fill="#8a4f2a" opacity=".28" />
+      <circle cx="37" cy="50" r="1.6" fill="#8a4f2a" opacity=".3" />
+      <path d="M10 31h8" stroke="#fff" strokeWidth="1" opacity=".18" strokeLinecap="round" />
     </svg>
   );
 }
