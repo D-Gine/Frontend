@@ -454,7 +454,31 @@
   object-fit: cover;
   object-position: 50% 0;
 }
-.ts-slide .ts-detail--art .ts-detail-art[src*="/races/"] { aspect-ratio: 5 / 6; object-fit: contain; object-position: 50% 50%; }
+/* races and backgrounds: the illustration is the background of the slide, faded on the text side */
+.ts-slide:has(.ts-detail-art:is([src*="/races/"], [src*="/backgrounds/"])) .ts-slide-body { position: relative; overflow-x: hidden; }
+.ts-slide .ts-detail--art:has(.ts-detail-art:is([src*="/races/"], [src*="/backgrounds/"])) { grid-template-columns: minmax(0, 1fr); }
+.ts-slide .ts-detail--art .ts-detail-art:is([src*="/races/"], [src*="/backgrounds/"]) {
+  position: absolute;
+  inset: auto -2% 0 auto;
+  width: auto;
+  height: 118%;
+  aspect-ratio: 5 / 6;
+  object-fit: cover;
+  object-position: 50% 40%;
+  opacity: .5;
+  z-index: 0;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, rgba(0, 0, 0, .4) 35%, #000 80%);
+  mask-image: linear-gradient(90deg, transparent 0, rgba(0, 0, 0, .4) 35%, #000 80%);
+}
+.ts-slide .ts-detail--art:has(.ts-detail-art:is([src*="/races/"], [src*="/backgrounds/"])) .ts-detail-main {
+  position: relative;
+  z-index: 1;
+  /* a halo in the color of the card keeps the text readable over the picture */
+  --ts-halo: color-mix(in srgb, var(--ts-accent) 4%, var(--ts-paper));
+  text-shadow: 0 0 3px var(--ts-halo), 0 0 7px var(--ts-halo), 0 0 12px var(--ts-halo);
+}
+.ts-slide .ts-detail--art:has(.ts-detail-art:is([src*="/races/"], [src*="/backgrounds/"])) .ts-detail-main :is(p, dd) { color: var(--ts-ink); }
 /* the classes have room: larger text */
 .ts-slide:not(:has(.ts-detail-section)) .ts-detail-fact dd { font-size: .95rem; line-height: 1.25; }
 .ts-slide:not(:has(.ts-detail-section)) .ts-detail-fact dt { font-size: .8rem; }
