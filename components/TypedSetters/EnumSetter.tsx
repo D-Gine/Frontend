@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { getChooser } from "./choosers";
 import Grimoire from "./choosers/Grimoire";
 import OptionDetail from "./choosers/OptionDetail";
-import { resolveIcon } from "./choosers/icons";
+import { artFor, resolveIcon } from "./choosers/icons";
 import { sameValue, toOption } from "./choosers/types";
 import { resolveDependency, takenElsewhere } from "./dependent_choices";
 import { useEnumOptions } from "./enum_options";
@@ -68,7 +68,13 @@ export default function EnumSetter({
 
   // no layout asked by the sheet: tiles for a short list, a grimoire (search,
   // filters, details) for a long one
-  const display: unknown = restrictions.display ?? (choices.length > 12 ? "grimoire" : "cards");
+  // The carousel is for choices with an illustration (classes, races, backgrounds):
+  // the others (the subraces) are tiles.
+  const asked: unknown = restrictions.display;
+  const display: unknown =
+    asked === "slides" && !choices.some((option) => artFor(option.label))
+      ? "cards"
+      : (asked ?? (choices.length > 12 ? "grimoire" : "cards"));
   const grimoire = display === "grimoire";
   const Chooser = getChooser(display);
   const picked = invalid ? undefined : choices.find((option) => sameValue(option, value));
