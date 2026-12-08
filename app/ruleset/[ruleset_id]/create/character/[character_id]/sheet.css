@@ -315,7 +315,7 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
 .sheet-vine--right {
   bottom: 0; right: 0; width: 100cqh;
   transform-origin: 100% 100%;
-  transform: rotate(-90deg) translateY(38%);
+  transform: rotate(90deg) translateY(62%);
   background-image: var(--vd);
   background-position: 30% center;
 }
