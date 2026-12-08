@@ -1,6 +1,5 @@
-// app/api/[id]/dashboard/route.ts  — MOCK pour les tests.
+// app/api/[id]/dashboard/route.ts
 import { API_URL } from "@/constants/api_url";
-import plain_test_config from "./plain_test_config";
 
 export async function GET(
   _req: Request,
@@ -26,8 +25,4 @@ export async function GET(
       { status: 502 },
     );
   }
-
-  // return Response.json({
-  //   body: plain_test_config // TEST CONFIG
-  // });
 }
