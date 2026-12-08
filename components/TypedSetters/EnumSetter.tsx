@@ -78,10 +78,10 @@ export default function EnumSetter({
           label={name}
         />
       ) : (
-        !loading && !error && <p className="ts-note">Aucune option disponible</p>
+        !loading && !error && <p className="ts-note">No option available</p>
       )}
       {picked && restrictions.display !== "slides" && <OptionDetail option={picked} />}
-      {loading && <p className="ts-note">chargement…</p>}
+      {loading && <p className="ts-note">loading…</p>}
       {error && (
         <p className="ts-note ts-note--error" role="alert">
           {error}
@@ -89,7 +89,7 @@ export default function EnumSetter({
       )}
       {byTags && !rulesetId && (
         <p className="ts-note ts-note--error" role="alert">
-          Ruleset introuvable dans l'URL : les options ne peuvent pas être chargées.
+          Ruleset not found in the URL: the options cannot be loaded.
         </p>
       )}
       {validationError && (

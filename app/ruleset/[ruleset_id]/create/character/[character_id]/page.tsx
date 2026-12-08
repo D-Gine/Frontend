@@ -53,11 +53,11 @@ type ComponentMap = ReturnType<typeof nodesToComponentMap>;
 const NUMBER_TYPES = new Set(["number", "int", "integer", "float"]);
 
 const FIELD_LABELS: Record<string, string> = {
-  level: "Niveau",
-  class: "Classe",
-  subclass: "Sous-classe",
+  level: "Level",
+  class: "Class",
+  subclass: "Subclass",
   race: "Race",
-  subrace: "Sous-race",
+  subrace: "Subrace",
 };
 
 const fieldLabel = (key: string) => FIELD_LABELS[key.toLowerCase()] ?? abilityLabel(key);
@@ -537,11 +537,11 @@ function BlockCard({
       </div>
 
       {complete && (
-        <span className="sheet-seal" title="Étape terminée">
+        <span className="sheet-seal" title="Step completed">
           <svg viewBox="0 0 24 24" aria-hidden>
             <path d="M5 12.5l4.5 4.5L19 7.5" />
           </svg>
-          <span className="sr-only">Étape terminée</span>
+          <span className="sr-only">Step completed</span>
         </span>
       )}
       {unlocked && releasing && vines("sheet-bonds--falling")}
@@ -655,11 +655,11 @@ function scoreOf(v: unknown): unknown {
 }
 
 const BADGES = [
-  { id: "proficiency", label: "Maîtrise" },
-  { id: "hp", label: "PV" },
-  { id: "armor", label: "CA" },
+  { id: "proficiency", label: "Proficiency" },
+  { id: "hp", label: "HP" },
+  { id: "armor", label: "AC" },
   { id: "initiative", label: "Init." },
-  { id: "speed", label: "Vitesse" },
+  { id: "speed", label: "Speed" },
 ];
 
 function readStats(values: unknown[]): Record<string, unknown> {
@@ -794,15 +794,15 @@ function CharacterPanel({
       </div>
 
       <h2 id="hero-name" className="hero-name">
-        {characterName.trim() || "Sans nom"}
+        {characterName.trim() || "Unnamed"}
       </h2>
       <p className={race ? "hero-line" : "hero-line hero-empty"}>
-        {race ? <NodeValue n={race.node} /> : "Race à choisir"}
+        {race ? <NodeValue n={race.node} /> : "Choose a race"}
       </p>
       <p className={level || klass ? "hero-line" : "hero-line hero-empty"}>
         {level && (
           <>
-            Niveau <NodeValue n={level.node} />{" "}
+            Level <NodeValue n={level.node} />{" "}
           </>
         )}
         {klass ? (
@@ -810,7 +810,7 @@ function CharacterPanel({
             <NodeValue n={klass.node} />
           </span>
         ) : (
-          !level && "Classe à choisir"
+          !level && "Choose a class"
         )}
       </p>
 
@@ -819,9 +819,9 @@ function CharacterPanel({
         className="hero-stats"
         onClick={() => onOpen("abilities")}
         disabled={statRows.length === 0}
-        title="Modifier les caractéristiques"
+        title="Edit ability scores"
       >
-        <span className="sr-only">Caractéristiques :</span>
+        <span className="sr-only">Ability scores:</span>
         {STAT_ORDER.map((abbr) => (
           <span key={abbr} className="hero-stat">
             <span className="hero-stat-label">{abbr}</span>
@@ -849,7 +849,7 @@ function CharacterPanel({
       )}
 
       <p className="hero-progress">
-        {filled}/{currentPath.length} étapes remplies
+        {filled}/{currentPath.length} steps filled
       </p>
 
       {sections.map(({ block, rows }) => (
@@ -875,7 +875,7 @@ function CharacterPanel({
       {others.length > 0 && (
         <section className="hero-section">
           <h3 className="hero-section-title">
-            <span>Autres</span>
+            <span>Others</span>
           </h3>
           <dl className="hero-list">
             {others.map((nid) => (
@@ -1157,7 +1157,7 @@ function BlockModal({
               )}
               {isCurrent && n.last && needs.length > 0 && (
                 <div className="sheet-step-needs" role="status">
-                  <span>À remplir d&apos;abord :</span>
+                  <span>Fill in first:</span>
                   {needs.map((need) => (
                     <button
                       key={need.block_id}
@@ -1559,7 +1559,7 @@ export default function CharacterCreation({
     // some rules (hit points...) read the steps that are outside of the path
     const lacking = requiredFree.filter((r) => !committed[r.id]);
     if (lacking.length > 0) {
-      setStepError(`À remplir d'abord : ${lacking.map((r) => r.name).join(", ")}`);
+      setStepError(`Fill in first: ${lacking.map((r) => r.name).join(", ")}`);
       return;
     }
     setAdvancing(true);
@@ -1612,7 +1612,7 @@ export default function CharacterCreation({
     const where = currentNode ? blockNameOf(currentNode) : undefined;
     todo.push({
       key: "path",
-      label: where ? `Continuer : ${where}` : "Valider les étapes",
+      label: where ? `Continue: ${where}` : "Validate the steps",
       go: () => openBlockOf(currentNode),
     });
   } else {
@@ -1623,7 +1623,7 @@ export default function CharacterCreation({
     );
     if (loose) {
       const where = blockNameOf(loose) ?? nodes[loose].name;
-      todo.push({ key: "loose", label: `Compléter : ${where}`, go: () => openBlockOf(loose) });
+      todo.push({ key: "loose", label: `Complete: ${where}`, go: () => openBlockOf(loose) });
     }
   }
   for (const r of requiredFree)
@@ -1721,7 +1721,7 @@ export default function CharacterCreation({
 
           {forgeError && (
             <div className="sheet-errors" role="alert">
-              <p className="sheet-errors-title">La forge a échoué</p>
+              <p className="sheet-errors-title">The forge failed</p>
               <ul>
                 <li>
                   <span>{friendlyError(forgeError)}</span>
@@ -1732,7 +1732,7 @@ export default function CharacterCreation({
 
           {errorEntries.length > 0 && (
             <div className="sheet-errors" role="alert">
-              <p className="sheet-errors-title">La forge a été refusée</p>
+              <p className="sheet-errors-title">The forge was refused</p>
               <ul>
                 {errorEntries.map(([nid, message]) => {
                   const block = blockById.get(blockOfNode[nid]);

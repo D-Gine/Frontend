@@ -51,7 +51,7 @@ export default function SlideChooser({ options, value, onChange, label }: Choose
         className="ts-arrow"
         onClick={() => go(index - 1)}
         disabled={count < 2}
-        aria-label="Précédent"
+        aria-label="Previous"
       >
         <ChevronLeft aria-hidden />
       </button>
@@ -74,10 +74,10 @@ export default function SlideChooser({ options, value, onChange, label }: Choose
             >
               {isChosen ? (
                 <>
-                  <Check size={16} strokeWidth={3} aria-hidden /> Choisi
+                  <Check size={16} strokeWidth={3} aria-hidden /> Chosen
                 </>
               ) : (
-                "Choisir"
+                "Choose"
               )}
             </button>
           }
@@ -89,12 +89,12 @@ export default function SlideChooser({ options, value, onChange, label }: Choose
         className="ts-arrow"
         onClick={() => go(index + 1)}
         disabled={count < 2}
-        aria-label="Suivant"
+        aria-label="Next"
       >
         <ChevronRight aria-hidden />
       </button>
 
-      <div className="ts-slides-dots" role="group" aria-label="Aller à">
+      <div className="ts-slides-dots" role="group" aria-label="Go to">
         {options.map((o, i) => (
           <button
             key={o.key}
