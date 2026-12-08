@@ -1012,3 +1012,12 @@ html[data-contrast="high"] .hero {
   cursor: pointer;
 }
 .sheet-step-needs-link:hover { text-decoration: underline; }
+
+/* Modifier of an ability, small under its score */
+.sv-stat-mod {
+  font-family: var(--font-heading);
+  font-size: clamp(.7rem, 2.6cqh, .95rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--sheet-caption);
+}
