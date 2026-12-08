@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { TypeComponents } from "@/components/TypedSetters/utils";
 import { ValueText } from "@/components/TypedShower/ValueText";
+import { fieldLabel as abilityLabel, sortFields } from "@/components/TypedShower/field_labels";
 import { useTypes } from "@/components/TypedSetters/type_cache";
 import { useRulesetId } from "@/components/TypedSetters/ruleset_id";
 import { resolveDependency } from "@/components/TypedSetters/dependent_choices";
@@ -58,7 +59,7 @@ const FIELD_LABELS: Record<string, string> = {
   subrace: "Sous-race",
 };
 
-const fieldLabel = (key: string) => FIELD_LABELS[key.toLowerCase()] ?? key;
+const fieldLabel = (key: string) => FIELD_LABELS[key.toLowerCase()] ?? abilityLabel(key);
 
 const valueKey = (t: TypeLike) => t.name ?? t.base ?? "Value";
 
@@ -163,7 +164,7 @@ function PlainValue({ t, value, stacked }: { t: TypeLike; value: unknown; stacke
       type={t.base ?? "string"}
       metadata={t.restrictions}
       options={t.options}
-      item={t.item}
+      item={t.item as TypeShape | undefined}
       value={value}
     />
   );
@@ -203,7 +204,24 @@ function isStatValue(base: string | undefined, value: unknown) {
   return filled.length >= 2 && filled.every((v) => typeof v === "number");
 }
 
-function CardStats({ t, value }: { t: TypeLike; value: unknown }) {
+const modifierText = (m: unknown) => (typeof m === "number" ? (m > 0 ? `+${m}` : String(m)) : null);
+
+// `modifiers` (ability -> modifier) is written small under each score.
+function CardStats({
+  t,
+  value,
+  modifiers,
+}: {
+  t: TypeLike;
+  value: unknown;
+  modifiers?: unknown;
+}) {
+  const mods =
+    modifiers && typeof modifiers === "object"
+      ? Object.fromEntries(
+          Object.entries(modifiers as Record<string, unknown>).map(([k, v]) => [k.toLowerCase(), v]),
+        )
+      : {};
   const list = Array.isArray(value) ? value : [];
   const dict =
     value && typeof value === "object" && !Array.isArray(value)
@@ -216,17 +234,21 @@ function CardStats({ t, value }: { t: TypeLike; value: unknown }) {
       : iface && typeof iface === "object"
         ? Object.keys(iface)
         : Object.keys(dict);
+  // the six abilities come in the order of the sheet
+  if (t.base !== "list") keys.splice(0, keys.length, ...sortFields(keys.map((field) => ({ field }))).map((f) => f.field));
 
   return (
     <ul className="sv-stats">
       {keys.map((key, i) => {
         const score = t.base === "list" ? list[i] : dict[key];
+        const mod = hasValue(score) ? modifierText(mods[key.toLowerCase()]) : null;
         return (
           <li key={key} className="sv-stat">
             <span className="sv-stat-label">{fieldLabel(key)}</span>
             <span className={hasValue(score) ? "sv-stat-score" : "sv-stat-score sv-stat-score--empty"}>
               {hasValue(score) ? String(score) : "—"}
             </span>
+            {mod !== null && <span className="sv-stat-mod">{mod}</span>}
           </li>
         );
       })}
@@ -411,8 +433,20 @@ function BlockCard({
   const single =
     block.components.length === 1 && loaded.length + derivedRows.length === 1;
   const onlyNode = loaded.length === 1 && derivedRows.length === 0;
+  // Base stats with the values the rules computed from them (scores with the
+  // bonuses of the race, modifiers): shown as one card, the modifier small
+  // under each score.
+  const statNode = loaded.length === 1 && isStatNode(loaded[0].node) ? loaded[0].node : undefined;
+  const modifierRow = derivedRows.find((r) => /modif/i.test(r.name));
+  const scoreRow = derivedRows.find((r) => r !== modifierRow && isStatValue(r.type.base, r.value));
+  const statsCard =
+    !!statNode &&
+    derivedRows.length > 0 &&
+    derivedRows.every((r) => r === modifierRow || r === scoreRow) &&
+    block.variant !== "bar";
   const display =
-    onlyNode && (single || isStatNode(loaded[0].node)) && block.variant !== "bar";
+    statsCard ||
+    (onlyNode && (single || isStatNode(loaded[0].node)) && block.variant !== "bar");
 
   return (
     <article
@@ -452,7 +486,15 @@ function BlockCard({
         <>
           {display ? (
             <div className="sheet-display">
-              <CardNodeValue n={loaded[0].node} />
+              {statsCard && statNode ? (
+                <CardStats
+                  t={nodeType(statNode)!}
+                  value={scoreRow?.value ?? statNode.comp[valueKey(nodeType(statNode)!)]}
+                  modifiers={modifierRow?.value}
+                />
+              ) : (
+                <CardNodeValue n={loaded[0].node} />
+              )}
             </div>
           ) : (
             <ul className="sheet-rows">
@@ -633,9 +675,15 @@ function CharacterPanel({
   const klass = rowsOf(byId.get("class"))[0];
   const abilities = byId.get("abilities");
   const statRows = rowsOf(abilities);
+  // the scores with the bonuses of the race come first, then the ones typed
+  // (the modifiers are not scores)
   const stats = readStats([
+    ...(abilities
+      ? getDerivedRows(abilities, derived)
+          .filter((row) => !/modif/i.test(row.name))
+          .map((row) => row.value)
+      : []),
     ...statRows.map(({ node: n }) => nodeRawValue(n)),
-    ...(abilities ? getDerivedRows(abilities, derived).map((row) => row.value) : []),
   ]);
   const hasStats = Object.keys(stats).length > 0;
 
