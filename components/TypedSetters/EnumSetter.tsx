@@ -66,15 +66,15 @@ export default function EnumSetter({
     return !exclude.includes(option.key);
   });
 
-  // no layout asked by the sheet: tiles for a short list, a grimoire (search,
-  // filters, details) for a long one
-  // The carousel is for choices with an illustration (classes, races, backgrounds):
-  // the others (the subraces) are tiles.
+  // The carousel is for choices that all have an illustration (classes, races, backgrounds),
+  // whether the sheet asks for it or not; the others (the subraces) are tiles, or a
+  // grimoire when the list is long.
   const asked: unknown = restrictions.display;
+  const illustrated = choices.length > 0 && choices.every((option) => artFor(option.label));
   const display: unknown =
-    asked === "slides" && !choices.some((option) => artFor(option.label))
+    asked === "slides" && !illustrated
       ? "cards"
-      : (asked ?? (choices.length > 12 ? "grimoire" : "cards"));
+      : (asked ?? (illustrated ? "slides" : choices.length > 12 ? "grimoire" : "cards"));
   const grimoire = display === "grimoire";
   const Chooser = getChooser(display);
   const picked = invalid ? undefined : choices.find((option) => sameValue(option, value));
