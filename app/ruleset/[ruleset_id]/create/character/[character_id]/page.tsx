@@ -1606,12 +1606,6 @@ export default function CharacterCreation({
         nameRef.current?.focus();
       },
     });
-  const conditions = 2 + requiredFree.length;
-  const conditionsDone =
-    (pathDone && !todo.some((t) => t.key === "loose") ? 1 : 0) +
-    requiredFree.filter((r) => committed[r.id]).length +
-    (characterName.trim() ? 1 : 0);
-
   const forge = async () => {
     if (!canForge || advancing) return;
     setAdvancing(true);
@@ -1746,32 +1740,6 @@ export default function CharacterCreation({
           )}
 
           <div className="sheet-forge">
-            <div
-              className="sheet-forge-bar"
-              role="progressbar"
-              aria-label="Avancement de la création"
-              aria-valuemin={0}
-              aria-valuemax={conditions}
-              aria-valuenow={conditionsDone}
-            >
-              <span style={{ width: `${(conditionsDone / conditions) * 100}%` }} />
-            </div>
-            <p className="sheet-forge-count">
-              {canForge
-                ? "Tout est prêt : le personnage peut être forgé."
-                : `${conditionsDone}/${conditions} conditions remplies pour forger`}
-            </p>
-            {todo.length > 0 && (
-              <ul className="sheet-forge-todo">
-                {todo.map((t) => (
-                  <li key={t.key}>
-                    <button type="button" onClick={t.go}>
-                      {t.label}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
             <button
               className="btn sheet-advance disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
               onClick={forge}
