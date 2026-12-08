@@ -1535,6 +1535,50 @@ export default function CharacterCreation({
   if (!characterName.trim()) missingParts.push("name your character");
   const canForge = missingParts.length === 0;
 
+  // What is left to do before forging, as links to the place to do it.
+  const todo: { key: string; label: string; go: () => void }[] = [];
+  const blockNameOf = (nid: string) =>
+    dashboard.blocks.find((b) => b.id === blockOfNode[nid])?.name;
+  const openBlockOf = (nid?: string) => {
+    const bid = nid ? blockOfNode[nid] : undefined;
+    if (bid) setOpenBlock(bid);
+  };
+  if (!pathDone) {
+    const where = currentNode ? blockNameOf(currentNode) : undefined;
+    todo.push({
+      key: "path",
+      label: where ? `Continuer : ${where}` : "Valider les étapes",
+      go: () => openBlockOf(currentNode),
+    });
+  } else {
+    const loose = currentPath.find(
+      (nid) =>
+        nodes[nid] &&
+        (!isFilled(nodes[nid]) || incompleteReason(nodes[nid], componentMap)),
+    );
+    if (loose) {
+      const where = blockNameOf(loose) ?? nodes[loose].name;
+      todo.push({ key: "loose", label: `Compléter : ${where}`, go: () => openBlockOf(loose) });
+    }
+  }
+  for (const r of requiredFree)
+    if (!committed[r.id])
+      todo.push({ key: r.id, label: `Remplir : ${r.name}`, go: () => setOpenBlock(r.block_id) });
+  if (!characterName.trim())
+    todo.push({
+      key: "name",
+      label: "Nommer le personnage",
+      go: () => {
+        nameRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        nameRef.current?.focus();
+      },
+    });
+  const conditions = 2 + requiredFree.length;
+  const conditionsDone =
+    (pathDone && !todo.some((t) => t.key === "loose") ? 1 : 0) +
+    requiredFree.filter((r) => committed[r.id]).length +
+    (characterName.trim() ? 1 : 0);
+
   const forge = async () => {
     if (!canForge || advancing) return;
     setAdvancing(true);
@@ -1668,22 +1712,41 @@ export default function CharacterCreation({
             </div>
           )}
 
-          <div className="mt-8 flex flex-col items-center gap-2">
+          <div className="sheet-forge">
+            <div
+              className="sheet-forge-bar"
+              role="progressbar"
+              aria-label="Avancement de la création"
+              aria-valuemin={0}
+              aria-valuemax={conditions}
+              aria-valuenow={conditionsDone}
+            >
+              <span style={{ width: `${(conditionsDone / conditions) * 100}%` }} />
+            </div>
+            <p className="sheet-forge-count">
+              {canForge
+                ? "Tout est prêt : le personnage peut être forgé."
+                : `${conditionsDone}/${conditions} conditions remplies pour forger`}
+            </p>
+            {todo.length > 0 && (
+              <ul className="sheet-forge-todo">
+                {todo.map((t) => (
+                  <li key={t.key}>
+                    <button type="button" onClick={t.go}>
+                      {t.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
             <button
               className="btn sheet-advance disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
               onClick={forge}
               disabled={!canForge || advancing}
-              title={
-                canForge ? undefined : `To forge: ${missingParts.join(", ")}`
-              }
+              title={canForge ? undefined : todo.map((t) => t.label).join(" · ")}
             >
               Forge Character
             </button>
-            {!canForge && blocks.length > 0 && (
-              <p className="text-sm opacity-70">
-                To forge: {missingParts.join(", ")}
-              </p>
-            )}
           </div>
         </main>
       </div>
