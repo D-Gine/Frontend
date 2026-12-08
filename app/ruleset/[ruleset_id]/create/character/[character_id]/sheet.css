@@ -264,23 +264,46 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
 .sheet-block--locked .sheet-block-head { justify-content: center; text-align: center; }
 .sheet-block--locked .sheet-block-text { flex: 0 1 auto; }
 
-.sheet-seal {
+/* Locked block: two crossed chains and a padlock */
+.sheet-block--locked { overflow: hidden; }
+
+.sheet-bonds {
   position: absolute;
-  top: 46%;
-  left: 50%;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #c0493f, var(--seal) 55%, #5a100c);
-  box-shadow: 0 2px 5px rgba(0, 0, 0, .4), inset 0 0 0 4px rgba(0, 0, 0, .12);
-  transform: translate(-50%, -50%);
+  inset: 0;
+  container-type: size;
+  overflow: hidden;
+  pointer-events: none;
 }
-.sheet-seal::after {
-  content: "";
+
+.sheet-chain {
   position: absolute;
-  inset: 8px;
-  border: 1px solid rgba(255, 255, 255, .28);
-  border-radius: 50%;
+  top: 42%;
+  left: 50%;
+  width: 150%;
+  height: 16px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='38' height='20' viewBox='0 0 38 20'%3E%3Cellipse cx='12' cy='10' rx='11' ry='6.6' fill='none' stroke='%23332e2a' stroke-width='4.2'/%3E%3Cellipse cx='12' cy='10' rx='11' ry='6.6' fill='none' stroke='%23857b72' stroke-width='1.1' transform='translate(-.6 -.7)'/%3E%3Crect x='24' y='6.2' width='13' height='7.6' rx='3.8' fill='%2338322e' stroke='%23857b72' stroke-width='.9'/%3E%3C/svg%3E") repeat-x center / auto 16px;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .35));
+  pointer-events: none;
+}
+/* the title stays readable above the chains */
+.sheet-block--locked .sheet-block-head { position: relative; z-index: 2; }
+.sheet-block--locked .sheet-block-title {
+  text-shadow: 0 0 4px var(--sheet-locked), 0 0 8px var(--sheet-locked), 0 0 10px var(--sheet-locked);
+}
+/* the chains follow the diagonal of the block, without getting too steep */
+.sheet-bonds { --tilt: min(22deg, calc(atan2(100cqh, 100cqw) * .5)); }
+.sheet-chain--a { transform: translate(-50%, -50%) rotate(calc(-1 * var(--tilt, 14deg))); }
+.sheet-chain--b { transform: translate(-50%, -50%) rotate(var(--tilt, 14deg)); }
+
+.sheet-lock {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  width: auto;
+  height: clamp(22px, 48%, 41px);
+  aspect-ratio: 40 / 48;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .45));
 }
 
 .sheet-block--stat:not(.sheet-block--locked) { align-items: center; justify-content: center; text-align: center; }
@@ -312,8 +335,9 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
 }
 .sheet-block--bar.sheet-block--locked { justify-content: flex-start; }
 .sheet-block--bar.sheet-block--locked .sheet-block-head { justify-content: flex-start; text-align: left; }
-.sheet-block--bar.sheet-block--locked .sheet-seal { position: static; flex: none; order: 1; width: 26px; height: 26px; transform: none; }
-.sheet-block--bar.sheet-block--locked .sheet-seal::after { inset: 6px; }
+/* thin bars: only the padlock, at the end of the line */
+.sheet-block--bar.sheet-block--locked .sheet-chain { display: none; }
+.sheet-block--bar.sheet-block--locked .sheet-lock { position: static; flex: none; order: 1; width: 22px; height: 27px; transform: none; }
 
 .sheet-backdrop {
   position: fixed;

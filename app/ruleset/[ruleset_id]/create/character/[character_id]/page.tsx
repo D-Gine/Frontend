@@ -410,6 +410,40 @@ function getDerivedRows(block: Block, derived: Derived) {
   });
 }
 
+// Locked block: a padlock, held by two chains (see .sheet-chain in sheet.css).
+function Padlock() {
+  return (
+    <svg className="sheet-lock" viewBox="0 0 40 48" aria-hidden focusable="false">
+      <defs>
+        <linearGradient id="padlock-gold" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#ecd089" />
+          <stop offset=".55" stopColor="#b98f45" />
+          <stop offset="1" stopColor="#7d5c25" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M12 22V14a8 8 0 0 1 16 0v8"
+        fill="none"
+        stroke="#4a4440"
+        strokeWidth="4.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M12 22V14a8 8 0 0 1 16 0v8"
+        fill="none"
+        stroke="#8b8179"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+        transform="translate(-.8 -.8)"
+      />
+      <rect x="5" y="21" width="30" height="23" rx="4.5" fill="url(#padlock-gold)" stroke="#5a431f" strokeWidth="1.5" />
+      <rect x="8" y="24" width="24" height="3" rx="1.5" fill="#fff" opacity=".22" />
+      <circle cx="20" cy="31.5" r="3.4" fill="#2f2310" />
+      <path d="M18.6 33h2.8l.9 7h-4.6z" fill="#2f2310" />
+    </svg>
+  );
+}
+
 function BlockCard({
   block,
   nodes,
@@ -539,7 +573,11 @@ function BlockCard({
         </>
       ) : (
         <>
-          <span className="sheet-seal" aria-hidden />
+          <span className="sheet-bonds" aria-hidden>
+            <span className="sheet-chain sheet-chain--a" />
+            <span className="sheet-chain sheet-chain--b" />
+            <Padlock />
+          </span>
           <span className="sr-only">Locked</span>
         </>
       )}
