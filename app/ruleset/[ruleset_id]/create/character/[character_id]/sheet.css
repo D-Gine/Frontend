@@ -227,13 +227,17 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
 }
 .sheet-row-val {
   min-height: 1.9rem;
-  padding-bottom: 2px;
+  /* the box of a value is as wide as its text (global.css aligns the row on the
+     baseline) and overflow is hidden: without room on the right the end of an
+     italic number (2, 1d12...) is cut */
+  padding: 0 .3em 2px 0;
   border-bottom: 1px solid var(--sheet-line);
   font-family: var(--font-body);
   font-size: 1.5rem;
   font-style: italic;
   font-weight: 600;
   line-height: 1.15;
+  text-align: left;
   color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -246,6 +250,8 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
   text-overflow: clip;
   white-space: normal;
 }
+
+.sheet-row-val--wrap .block { font-size: 1.05rem; line-height: 1.25; }
 .sheet-row-val--empty { color: color-mix(in srgb, var(--ink) 40%, var(--sheet-paper)); }
 
 .sheet-block--locked {
@@ -956,3 +962,53 @@ html[data-contrast="high"] .hero {
   .sheet-active,
   .sheet-modal { animation: none; }
 }
+
+/* Why a step was refused by the rules of the ruleset. Sticky like the button
+   under it (16px margin + 48px button + 16px gap), so it is never hidden. */
+.sheet-step-error {
+  position: sticky;
+  bottom: 80px;
+  z-index: 1;
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid #a3262a;
+  background: #f4e1de;
+  color: #7d1d20;
+  font-size: 0.9rem;
+  white-space: pre-line;
+}
+
+/* values computed by the rules, not chosen by the player */
+.sheet-row--derived .sheet-row-name {
+  font-style: italic;
+}
+
+/* blocks the player may leave empty: less prominent than the required ones */
+.sheet-block--optional:not(.sheet-block--locked) {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--sheet-paper) 70%, var(--sheet-locked));
+}
+.sheet-block--optional .sheet-block-title { opacity: .8; }
+
+/* The last step needs free steps (alignment, abilities) that are still empty */
+.sheet-step-needs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin-top: 1rem;
+  padding: .6rem .8rem;
+  border-left: 3px solid var(--accent, #a33);
+  background: rgba(170, 51, 51, .08);
+  font-size: 1rem;
+}
+.sheet-step-needs-link {
+  padding: .15rem .7rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sheet-step-needs-link:hover { text-decoration: underline; }

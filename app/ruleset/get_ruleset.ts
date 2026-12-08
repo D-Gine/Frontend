@@ -11,7 +11,6 @@ export async function get_rulesets(): Promise<{ rulesets: RulesetWithId[] }> {
   });
 
   if (res.status != 200) {
-    console.log(res);
     return { rulesets: [{ id: "sfhsd", name: "prout" }] };
   }
   return { rulesets: await res.json() };

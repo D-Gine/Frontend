@@ -1,13 +1,18 @@
 "use client";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { TypeComponents } from "@/components/TypedSetters/utils";
 import { ValueText } from "@/components/TypedShower/ValueText";
 import { useTypes } from "@/components/TypedSetters/type_cache";
-import { toInterface } from "@/components/TypedSetters/to_interface";
-import { node, nodeList, adaptNode } from "./node_type";
+import { useRulesetId } from "@/components/TypedSetters/ruleset_id";
+import { resolveDependency } from "@/components/TypedSetters/dependent_choices";
 import { SubmitError, submitCharacter } from "./submit";
+import { type as TypeShape } from "@/components/TypedSetters/typed_setter.type";
+import { node, nodeList, adaptNode, nodesToComponentMap } from "./node_type";
+import { Derived, previewDerived } from "./preview";
+import { FIELD_DEFAULTS, fieldSuggestions } from "./field_defaults";
+import { validateNode } from "./validate_node";
 import { getNextNode } from "./get_next_node";
 import {
   Block,
@@ -33,8 +38,15 @@ function fmt(v: unknown): string {
 }
 
 type Metadata = Record<string, unknown>;
-type SubType = { type: string; metadata: Metadata };
-type Field = { key: string; value: unknown; typed: boolean; sub?: SubType };
+type TypeLike = {
+  base?: string;
+  name?: string;
+  restrictions?: Metadata;
+  options?: unknown[];
+  item?: TypeLike;
+};
+type Field = { key: string; value: unknown; typed: boolean; sub?: TypeLike };
+type ComponentMap = ReturnType<typeof nodesToComponentMap>;
 
 const NUMBER_TYPES = new Set(["number", "int", "integer", "float"]);
 
@@ -48,14 +60,21 @@ const FIELD_LABELS: Record<string, string> = {
 
 const fieldLabel = (key: string) => FIELD_LABELS[key.toLowerCase()] ?? key;
 
-function useRulesetId() {
-  const params = useParams<{ ruleset_id?: string; id?: string }>();
-  return params?.ruleset_id ?? params?.id;
+const valueKey = (t: TypeLike) => t.name ?? t.base ?? "Value";
+
+function nodeType(n: node): TypeLike | undefined {
+  const types = n.component_types ?? [];
+  return types.length === 1 ? (types[0] as TypeLike) : undefined;
 }
 
-function useDictionaryFields(metadata: Metadata, value: unknown): Field[] {
+function nodeRawValue(n: node): unknown {
+  const t = nodeType(n);
+  return t ? n.comp[valueKey(t)] : n.comp;
+}
+
+function useDictionaryFields(t: TypeLike, value: unknown): Field[] {
   const rulesetId = useRulesetId();
-  const iface = metadata?.interface;
+  const iface = t.restrictions?.interface;
   const fields: Record<string, string> =
     iface && typeof iface === "object" ? (iface as Record<string, string>) : {};
   const { types } = useTypes(rulesetId, fields);
@@ -69,26 +88,24 @@ function useDictionaryFields(metadata: Metadata, value: unknown): Field[] {
 
   return keys
     .filter((key) => hasValue(dict[key]))
-    .map((key) => {
-      const fieldType = types[key];
-      const sub = fieldType ? toInterface(fieldType, key, fieldType.id) : undefined;
-      return { key, value: dict[key], typed, sub };
-    });
+    .map((key) => ({
+      key,
+      value: dict[key],
+      typed,
+      sub: types[key] as unknown as TypeLike | undefined,
+    }));
 }
 
-function useListItems(metadata: Metadata, value: unknown) {
+function useListItems(t: TypeLike, value: unknown) {
   const rulesetId = useRulesetId();
-  const declared = metadata?.nested as SubType | undefined;
+  const declared = t.item;
   const itemTypeId =
-    !declared && typeof metadata?.item_type === "string" ? metadata.item_type : undefined;
+    !declared && typeof t.restrictions?.type === "string" ? t.restrictions.type : undefined;
   const { types } = useTypes(
     itemTypeId ? rulesetId : undefined,
     itemTypeId ? { item: itemTypeId } : {},
   );
-  const itemType = types.item;
-  const nested: SubType | undefined =
-    declared ??
-    (itemType ? toInterface(itemType, itemType.name ?? itemType.base, itemType.id) : undefined);
+  const nested = declared ?? (types.item as unknown as TypeLike | undefined);
 
   const items = (Array.isArray(value) ? value : [])
     .map((item, i) => ({ key: String(i), value: item as unknown }))
@@ -97,8 +114,25 @@ function useListItems(metadata: Metadata, value: unknown) {
   return { nested, items };
 }
 
-function Joined({ items }: { items: { key: string; content: React.ReactNode }[] }) {
+function Joined({
+  items,
+  stacked,
+}: {
+  items: { key: string; content: React.ReactNode }[];
+  stacked?: boolean;
+}) {
   if (items.length === 0) return <>—</>;
+  if (stacked) {
+    return (
+      <>
+        {items.map(({ key, content }) => (
+          <span key={key} className="sv-line">
+            {content}
+          </span>
+        ))}
+      </>
+    );
+  }
   return (
     <>
       {items.map(({ key, content }, i) => (
@@ -115,43 +149,51 @@ function FieldValue({ field, large }: { field: Field; large?: boolean }) {
   if (!field.typed) return <>{fmt(field.value)}</>;
   if (!field.sub) return <>…</>;
   return large ? (
-    <CardValue type={field.sub.type} metadata={field.sub.metadata} value={field.value} />
+    <CardValue t={field.sub} value={field.value} />
   ) : (
-    <PlainValue type={field.sub.type} metadata={field.sub.metadata} value={field.value} />
+    <PlainValue t={field.sub} value={field.value} />
   );
 }
 
-function PlainValue({ type, metadata, value }: { type: string; metadata: Metadata; value: unknown }) {
-  if (type === "dictionary") return <PlainDictionary metadata={metadata} value={value} />;
-  if (type === "list") return <PlainList metadata={metadata} value={value} />;
-  return <ValueText type={type} metadata={metadata} value={value} />;
-}
-
-function PlainDictionary({ metadata, value }: { metadata: Metadata; value: unknown }) {
-  const fields = useDictionaryFields(metadata, value);
+function PlainValue({ t, value, stacked }: { t: TypeLike; value: unknown; stacked?: boolean }) {
+  if (t.base === "dictionary") return <PlainDictionary t={t} value={value} stacked={stacked} />;
+  if (t.base === "list") return <PlainList t={t} value={value} stacked={stacked} />;
   return (
-    <Joined items={fields.map((field) => ({ key: field.key, content: <FieldValue field={field} /> }))} />
+    <ValueText
+      type={t.base ?? "string"}
+      metadata={t.restrictions}
+      options={t.options}
+      item={t.item}
+      value={value}
+    />
   );
 }
 
-function PlainList({ metadata, value }: { metadata: Metadata; value: unknown }) {
-  const { nested, items } = useListItems(metadata, value);
+function PlainDictionary({ t, value, stacked }: { t: TypeLike; value: unknown; stacked?: boolean }) {
+  const fields = useDictionaryFields(t, value);
   return (
     <Joined
+      stacked={stacked}
+      items={fields.map((field) => ({ key: field.key, content: <FieldValue field={field} /> }))}
+    />
+  );
+}
+
+function PlainList({ t, value, stacked }: { t: TypeLike; value: unknown; stacked?: boolean }) {
+  const { nested, items } = useListItems(t, value);
+  return (
+    <Joined
+      stacked={stacked}
       items={items.map(({ key, value: item }) => ({
         key,
-        content: nested ? (
-          <PlainValue type={nested.type} metadata={nested.metadata} value={item} />
-        ) : (
-          fmt(item)
-        ),
+        content: nested ? <PlainValue t={nested} value={item} /> : fmt(item),
       }))}
     />
   );
 }
 
-function isStatValue(type: string, value: unknown) {
-  if (type !== "dictionary" && type !== "list") return false;
+function isStatValue(base: string | undefined, value: unknown) {
+  if (base !== "dictionary" && base !== "list") return false;
   const values = Array.isArray(value)
     ? value
     : value && typeof value === "object"
@@ -161,15 +203,15 @@ function isStatValue(type: string, value: unknown) {
   return filled.length >= 2 && filled.every((v) => typeof v === "number");
 }
 
-function CardStats({ type, metadata, value }: { type: string; metadata: Metadata; value: unknown }) {
+function CardStats({ t, value }: { t: TypeLike; value: unknown }) {
   const list = Array.isArray(value) ? value : [];
   const dict =
     value && typeof value === "object" && !Array.isArray(value)
       ? (value as Record<string, unknown>)
       : {};
-  const iface = metadata?.interface;
+  const iface = t.restrictions?.interface;
   const keys =
-    type === "list"
+    t.base === "list"
       ? list.map((_, i) => String(i + 1))
       : iface && typeof iface === "object"
         ? Object.keys(iface)
@@ -178,7 +220,7 @@ function CardStats({ type, metadata, value }: { type: string; metadata: Metadata
   return (
     <ul className="sv-stats">
       {keys.map((key, i) => {
-        const score = type === "list" ? list[i] : dict[key];
+        const score = t.base === "list" ? list[i] : dict[key];
         return (
           <li key={key} className="sv-stat">
             <span className="sv-stat-label">{fieldLabel(key)}</span>
@@ -192,23 +234,23 @@ function CardStats({ type, metadata, value }: { type: string; metadata: Metadata
   );
 }
 
-function CardValue({ type, metadata, value }: { type: string; metadata: Metadata; value: unknown }) {
+function CardValue({ t, value }: { t: TypeLike; value: unknown }) {
   if (!hasValue(value)) return <span className="sv-empty">—</span>;
-  if (NUMBER_TYPES.has(type) || typeof value === "number") {
+  if (NUMBER_TYPES.has(t.base ?? "") || typeof value === "number") {
     return <span className="sv-number">{String(value)}</span>;
   }
-  if (isStatValue(type, value)) return <CardStats type={type} metadata={metadata} value={value} />;
-  if (type === "dictionary") return <CardDictionary metadata={metadata} value={value} />;
-  if (type === "list") return <CardList metadata={metadata} value={value} />;
+  if (isStatValue(t.base, value)) return <CardStats t={t} value={value} />;
+  if (t.base === "dictionary") return <CardDictionary t={t} value={value} />;
+  if (t.base === "list") return <CardList t={t} value={value} />;
   return (
     <span className="sv-text">
-      <ValueText type={type} metadata={metadata} value={value} />
+      <PlainValue t={t} value={value} />
     </span>
   );
 }
 
-function CardDictionary({ metadata, value }: { metadata: Metadata; value: unknown }) {
-  const fields = useDictionaryFields(metadata, value);
+function CardDictionary({ t, value }: { t: TypeLike; value: unknown }) {
+  const fields = useDictionaryFields(t, value);
   if (fields.length === 0) return <span className="sv-empty">—</span>;
   const [first, ...rest] = fields;
   return (
@@ -232,48 +274,39 @@ function CardDictionary({ metadata, value }: { metadata: Metadata; value: unknow
   );
 }
 
-function CardList({ metadata, value }: { metadata: Metadata; value: unknown }) {
-  const { nested, items } = useListItems(metadata, value);
+function CardList({ t, value }: { t: TypeLike; value: unknown }) {
+  const { nested, items } = useListItems(t, value);
   if (items.length === 0) return <span className="sv-empty">—</span>;
-  if (items.length === 1 && nested) {
-    return <CardValue type={nested.type} metadata={nested.metadata} value={items[0].value} />;
-  }
+  if (items.length === 1 && nested) return <CardValue t={nested} value={items[0].value} />;
   return (
     <ul className="sv-list">
       {items.map(({ key, value: item }) => (
-        <li key={key}>
-          {nested ? (
-            <PlainValue type={nested.type} metadata={nested.metadata} value={item} />
-          ) : (
-            fmt(item)
-          )}
-        </li>
+        <li key={key}>{nested ? <PlainValue t={nested} value={item} /> : fmt(item)}</li>
       ))}
     </ul>
   );
 }
 
-function NodeValue({ n }: { n: node; stacked?: boolean }) {
-  const types = n.component_types ?? [];
-  if (types.length === 1) {
-    const t = types[0];
-    return <PlainValue type={t.type} metadata={t.metadata} value={n.comp[t.name]} />;
-  }
+function NodeValue({ n, stacked }: { n: node; stacked?: boolean }) {
+  const t = nodeType(n);
+  if (t) return <PlainValue t={t} value={n.comp[valueKey(t)]} stacked={stacked} />;
   return <>{fmt(n.comp)}</>;
 }
 
-function isStatNode(n: node) {
-  const types = n.component_types ?? [];
-  return types.length === 1 && isStatValue(types[0].type, n.comp[types[0].name]);
+function CardNodeValue({ n }: { n: node }) {
+  const t = nodeType(n);
+  if (t) return <CardValue t={t} value={n.comp[valueKey(t)]} />;
+  return isFilled(n) ? <span className="sv-text">{fmt(n.comp)}</span> : <span className="sv-empty">—</span>;
 }
 
-function CardNodeValue({ n }: { n: node }) {
-  const types = n.component_types ?? [];
-  if (types.length === 1) {
-    const t = types[0];
-    return <CardValue type={t.type} metadata={t.metadata} value={n.comp[t.name]} />;
-  }
-  return isFilled(n) ? <span className="sv-text">{fmt(n.comp)}</span> : <span className="sv-empty">—</span>;
+function isStatNode(n: node) {
+  const t = nodeType(n);
+  return !!t && isStatValue(t.base, n.comp[valueKey(t)]);
+}
+
+function isCollection(n: node): boolean {
+  const base = n.component_types?.[0]?.base;
+  return base === "dictionary" || base === "list";
 }
 
 function hasValue(v: unknown): boolean {
@@ -287,17 +320,20 @@ function isFilled(n: node) {
   return hasValue(n.comp);
 }
 
-function requiredCount(metadata: Metadata): number | undefined {
-  const size = metadata?.size ?? metadata?.min_length;
-  return typeof size === "number" && size > 0 ? size : undefined;
-}
-
-function incompleteReason(n: node): string | null {
-  for (const t of n.component_types ?? []) {
-    if (t.type !== "list") continue;
-    const required = requiredCount(t.metadata);
-    if (!required) continue;
-    const value = n.comp[t.name];
+function incompleteReason(n: node, components: ComponentMap): string | null {
+  for (const raw of n.component_types ?? []) {
+    const t = raw as TypeLike;
+    if (t.base !== "list") continue;
+    const restrictions = t.restrictions ?? {};
+    const dependency = resolveDependency(
+      restrictions as Parameters<typeof resolveDependency>[0],
+      components as Parameters<typeof resolveDependency>[1],
+    );
+    if (dependency?.waiting) continue;
+    const fixed = dependency?.count ?? restrictions.max_length;
+    const required = typeof fixed === "number" ? fixed : restrictions.min_length;
+    if (typeof required !== "number" || required <= 0) continue;
+    const value = n.comp[valueKey(t)];
     const filled = Array.isArray(value) ? value.filter(hasValue).length : 0;
     if (filled < required) {
       return `${required} choix attendus, ${filled} rempli${filled > 1 ? "s" : ""}.`;
@@ -344,34 +380,46 @@ function getBlockNodes(
   return result;
 }
 
+// The values the rules computed for the components of a block.
+function getDerivedRows(block: Block, derived: Derived) {
+  return (block.components ?? []).flatMap((c) => {
+    const d = derived[c.id];
+    return d ? [{ id: c.id, name: d.name, value: d.value, type: (d.type ?? {}) as Partial<TypeShape> }] : [];
+  });
+}
+
 function BlockCard({
   block,
   nodes,
+  derived,
   active,
   errors,
   onOpen,
 }: {
   block: Block;
   nodes: nodeList;
+  derived: Derived;
   active: boolean;
   errors: string[];
   onOpen: () => void;
 }) {
   const loaded = getBlockNodes(block, nodes);
-  const unlocked = loaded.length > 0;
+  const derivedRows = getDerivedRows(block, derived);
+  const unlocked = loaded.length > 0 || derivedRows.length > 0;
 
   const filled = loaded.filter(({ node: n }) => isFilled(n)).length;
-  // A block with a single component/node only shows its value: the node name
-  // would just repeat the title.
-  const single = block.components.length === 1 && loaded.length === 1;
-  const statNode = loaded.length === 1 && isStatNode(loaded[0].node);
-  const display = (single || statNode) && block.variant !== "bar";
+  const single =
+    block.components.length === 1 && loaded.length + derivedRows.length === 1;
+  const onlyNode = loaded.length === 1 && derivedRows.length === 0;
+  const display =
+    onlyNode && (single || isStatNode(loaded[0].node)) && block.variant !== "bar";
 
   return (
     <article
       className={cx(
         "sheet-panel sheet-block",
         block.variant && `sheet-block--${block.variant}`,
+        block.optional && "sheet-block--optional",
         unlocked ? "sheet-unlock" : "sheet-block--locked",
         active && "sheet-active",
         display && "sheet-block--display",
@@ -386,7 +434,7 @@ function BlockCard({
             <p className="sheet-block-desc">{block.description}</p>
           )}
         </div>
-        {unlocked && !display && !single && (
+        {loaded.length > 0 && !single && !display && (
           <span className="sheet-block-count">
             {filled}/{loaded.length}
           </span>
@@ -410,27 +458,42 @@ function BlockCard({
             <ul className="sheet-rows">
               {loaded.map(({ nid, node: n }) => (
                 <li key={nid} className="sheet-row">
-                  {!single && (
-                    <span className="sheet-row-name">{n.name}</span>
-                  )}
+                  {!single && <span className="sheet-row-name">{n.name}</span>}
                   <span
                     className={cx(
                       "sheet-row-val",
-                      single && "sheet-row-val--wrap",
+                      (single || isCollection(n)) && "sheet-row-val--wrap",
                       !isFilled(n) && "sheet-row-val--empty",
                     )}
                   >
-                    <NodeValue n={n} stacked={single} />
+                    <NodeValue n={n} stacked={single || isCollection(n)} />
+                  </span>
+                </li>
+              ))}
+              {derivedRows.map((row) => (
+                <li key={row.id} className="sheet-row sheet-row--derived">
+                  {!single && <span className="sheet-row-name">{row.name}</span>}
+                  <span className={cx("sheet-row-val", single && "sheet-row-val--wrap")}>
+                    <ValueText
+                      type={row.type.base ?? "string"}
+                      metadata={row.type.restrictions}
+                      options={row.type.options}
+                      item={row.type.item}
+                      value={row.value}
+                      stacked={single}
+                    />
                   </span>
                 </li>
               ))}
             </ul>
           )}
-          <button
-            className="sheet-block-open"
-            onClick={onOpen}
-            aria-label={`Edit ${block.name}`}
-          />
+          {loaded.length > 0 && (
+            <button
+              className="sheet-block-open"
+              onClick={onOpen}
+              aria-label={`Edit ${block.name}`}
+            />
+          )}
         </>
       ) : (
         <>
@@ -444,27 +507,35 @@ function BlockCard({
 
 const STAT_ORDER = ["FOR", "DEX", "CON", "INT", "SAG", "CHA"];
 
-const STAT_ABBR: Record<string, string> = {
-  strength: "FOR",
-  force: "FOR",
-  str: "FOR",
-  for: "FOR",
-  dexterity: "DEX",
-  dextérité: "DEX",
-  dexterite: "DEX",
-  dex: "DEX",
-  constitution: "CON",
-  con: "CON",
-  intelligence: "INT",
-  int: "INT",
-  wisdom: "SAG",
-  sagesse: "SAG",
-  wis: "SAG",
-  sag: "SAG",
-  charisma: "CHA",
-  charisme: "CHA",
-  cha: "CHA",
-};
+const STAT_PREFIXES: [string, string][] = [
+  ["str", "FOR"],
+  ["for", "FOR"],
+  ["dex", "DEX"],
+  ["con", "CON"],
+  ["int", "INT"],
+  ["wis", "SAG"],
+  ["sag", "SAG"],
+  ["cha", "CHA"],
+];
+
+function statAbbr(key: string) {
+  const k = key
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z]/g, "");
+  return STAT_PREFIXES.find(([prefix]) => k.startsWith(prefix))?.[1];
+}
+
+function scoreOf(v: unknown): unknown {
+  if (typeof v === "number" || (typeof v === "string" && v !== "")) return v;
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const o = v as Record<string, unknown>;
+  for (const key of ["score", "total", "value", "base"]) {
+    if (typeof o[key] === "number") return o[key];
+  }
+  return Object.values(o).find((x) => typeof x === "number");
+}
 
 const BADGES = [
   { id: "proficiency", label: "Maîtrise" },
@@ -474,19 +545,30 @@ const BADGES = [
   { id: "speed", label: "Vitesse" },
 ];
 
-function rawValue(n: node): unknown {
-  const types = n.component_types ?? [];
-  return types.length === 1 ? n.comp[types[0].name] : n.comp;
-}
-
-function readStats(rows: { node: node }[]): Record<string, unknown> {
+function readStats(values: unknown[]): Record<string, unknown> {
   const stats: Record<string, unknown> = {};
-  for (const { node: n } of rows) {
-    const value = rawValue(n);
-    if (!value || typeof value !== "object" || Array.isArray(value)) continue;
-    for (const [key, v] of Object.entries(value)) {
-      const abbr = STAT_ABBR[key.trim().toLowerCase()];
-      if (abbr && stats[abbr] === undefined) stats[abbr] = v;
+  const put = (abbr: string, v: unknown) => {
+    const score = scoreOf(v);
+    if (stats[abbr] === undefined && score !== undefined) stats[abbr] = score;
+  };
+
+  for (const value of values) {
+    if (Array.isArray(value)) {
+      if (value.length === STAT_ORDER.length) value.forEach((v, i) => put(STAT_ORDER[i], v));
+      continue;
+    }
+    if (!value || typeof value !== "object") continue;
+    const entries = Object.entries(value as Record<string, unknown>);
+    let matched = false;
+    for (const [key, v] of entries) {
+      const abbr = statAbbr(key);
+      if (abbr) {
+        put(abbr, v);
+        matched = true;
+      }
+    }
+    if (!matched && entries.length === STAT_ORDER.length) {
+      entries.forEach(([, v], i) => put(STAT_ORDER[i], v));
     }
   }
   return stats;
@@ -525,12 +607,14 @@ function useTextOf<T extends HTMLElement>(dependency: unknown) {
 function CharacterPanel({
   blocks,
   nodes,
+  derived,
   currentPath,
   characterName,
   onOpen,
 }: {
   blocks: Block[];
   nodes: nodeList;
+  derived: Derived;
   currentPath: string[];
   characterName: string;
   onOpen: (blockId: string) => void;
@@ -538,18 +622,21 @@ function CharacterPanel({
   const stepOf = new Map(currentPath.map((nid, i) => [nid, i]));
   const byId = new Map(blocks.map((b) => [b.id, b]));
 
+  const order = (nid: string) => stepOf.get(nid) ?? Number.MAX_SAFE_INTEGER;
   const rowsOf = (block?: Block) =>
     block
-      ? getBlockNodes(block, nodes)
-          .filter(({ nid }) => stepOf.has(nid))
-          .sort((a, b) => stepOf.get(a.nid)! - stepOf.get(b.nid)!)
+      ? getBlockNodes(block, nodes).sort((a, b) => order(a.nid) - order(b.nid))
       : [];
 
   const race = rowsOf(byId.get("race"))[0];
   const level = rowsOf(byId.get("level"))[0];
   const klass = rowsOf(byId.get("class"))[0];
-  const statRows = rowsOf(byId.get("abilities"));
-  const stats = readStats(statRows);
+  const abilities = byId.get("abilities");
+  const statRows = rowsOf(abilities);
+  const stats = readStats([
+    ...statRows.map(({ node: n }) => nodeRawValue(n)),
+    ...(abilities ? getDerivedRows(abilities, derived).map((row) => row.value) : []),
+  ]);
   const hasStats = Object.keys(stats).length > 0;
 
   const { ref: classRef, text: classText } = useTextOf<HTMLSpanElement>(klass?.nid);
@@ -687,31 +774,37 @@ function NodeForm({
   nid,
   n,
   inputs,
+  components,
   onChange,
 }: {
   nid: string;
   n: node;
   inputs?: Record<string, unknown>;
+  components: Record<string, unknown>;
   onChange: (comp: node["comp"]) => void;
 }) {
   return (
     <>
       {n.component_types.map((type, i) => {
-        const Component = TypeComponents[type.type];
-        const field = inputs ? { ...type, metadata: { ...type.metadata, ...inputs } } : type;
+        const Component = TypeComponents[type.base];
+        const field = inputs
+          ? { ...type, restrictions: { ...type.restrictions, ...inputs } }
+          : type;
+        const fieldName = type.name ?? type.base;
         return (
-          <div key={`${nid}-${i}-${type.name}`} className="sheet-field">
-            {type.name !== type.type && <div className="sheet-field-label">{type.name}</div>}
+          <div key={`${nid}-${i}-${fieldName}`} className="sheet-field">
+            {fieldName !== type.base && <div className="sheet-field-label">{fieldName}</div>}
             <div className="sheet-field-body">
               {Component ? (
                 <Component
                   component={n.comp}
                   setter={onChange}
                   type_interface={field}
+                  components={components}
                 />
               ) : (
                 <p className="text-sm italic">
-                  Unsupported type: {String(type.type)}
+                  Unsupported type: {String(type.base)}
                 </p>
               )}
             </div>
@@ -731,10 +824,16 @@ function BlockModal({
   setNodeComp,
   onClose,
   onAdvance,
+  onDone,
+  freeNodeIds,
+  onFree,
+  suggestionsFor,
+  error,
   advancing,
+  needs,
+  onOpenBlock,
   themeStyle,
   errors,
-  onConfirm,
 }: {
   block: Block;
   nodes: nodeList;
@@ -743,9 +842,15 @@ function BlockModal({
   setNodeComp: (nid: string, comp: node["comp"]) => void;
   onClose: () => void;
   onAdvance: () => void;
+  onDone: () => void;
+  freeNodeIds: string[];
+  onFree: (nid: string) => void;
+  suggestionsFor: (nid: string) => string[] | null;
+  error: string | null;
   advancing: boolean;
+  needs: { block_id: string; name: string }[];
+  onOpenBlock: (blockId: string) => void;
   errors: Record<string, string>;
-  onConfirm: (nid: string) => void;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const unlockedNodes = getBlockNodes(block, nodes);
@@ -802,6 +907,23 @@ function BlockModal({
 
   const n = activeNid ? nodes[activeNid] : undefined;
   const isCurrent = !!activeNid && activeNid === currentNode;
+  const isFree = !!activeNid && freeNodeIds.includes(activeNid);
+  const required = isFree && block.free?.required === true;
+  // the text of a free step suggests the ones of the background
+  const formNode = (() => {
+    const suggestions = activeNid ? suggestionsFor(activeNid) : null;
+    if (!n || !suggestions || n.component_types.length === 0) return n;
+    const [first, ...rest] = n.component_types;
+    return {
+      ...n,
+      component_types: [
+        { ...first, restrictions: { ...first.restrictions, suggestions } },
+        ...rest,
+      ],
+    };
+  })();
+
+  const componentsMap = useMemo(() => nodesToComponentMap(nodes), [nodes]);
 
   if (!host) return null;
 
@@ -882,8 +1004,9 @@ function BlockModal({
               {!hasTabs && <h3 className="sheet-node-title">{n.name}</h3>}
               <NodeForm
                 nid={activeNid}
-                n={n}
+                n={formNode ?? n}
                 inputs={block.inputs}
+                components={componentsMap}
                 onChange={(comp) => setNodeComp(activeNid, comp)}
               />
               {errors[activeNid] && (
@@ -891,26 +1014,56 @@ function BlockModal({
                   {errors[activeNid]}
                 </p>
               )}
-              {isCurrent && !n.last && incompleteReason(n) && (
+              {isCurrent && !n.last && incompleteReason(n, componentsMap) && (
                 <p className="sheet-field-error" role="status">
-                  {incompleteReason(n)}
+                  {incompleteReason(n, componentsMap)}
                 </p>
               )}
-              {isCurrent && !n.last ? (
+              {isCurrent && n.last && needs.length > 0 && (
+                <div className="sheet-step-needs" role="status">
+                  <span>À remplir d&apos;abord :</span>
+                  {needs.map((need) => (
+                    <button
+                      key={need.block_id}
+                      type="button"
+                      className="sheet-step-needs-link"
+                      onClick={() => onOpenBlock(need.block_id)}
+                    >
+                      {need.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {(isCurrent || isFree) && error && (
+                <p className="sheet-step-error" role="alert">
+                  {error}
+                </p>
+              )}
+              {isFree ? (
+                <button
+                  className="btn sheet-advance"
+                  onClick={() => onFree(activeNid)}
+                  disabled={advancing || (required && !isFilled(n))}
+                >
+                  {required || isFilled(n) ? "Validate" : "Close"}
+                </button>
+              ) : isCurrent && !n.last ? (
                 <button
                   className="btn sheet-advance"
                   onClick={onAdvance}
-                  disabled={advancing || !isFilled(n) || !!incompleteReason(n)}
+                  disabled={advancing || !isFilled(n) || !!incompleteReason(n, componentsMap)}
                 >
                   Validate
                 </button>
               ) : (
                 <button
                   className="btn sheet-advance"
-                  onClick={() => {
-                    if (isCurrent) onConfirm(activeNid);
-                    onClose();
-                  }}
+                  onClick={isCurrent ? onDone : onClose}
+                  disabled={
+                    advancing ||
+                    (isCurrent && !isFilled(n)) ||
+                    (isCurrent && needs.length > 0)
+                  }
                 >
                   {isCurrent ? "Done" : "Close"}
                 </button>
@@ -941,10 +1094,20 @@ export default function CharacterCreation({
   const [currentNode, setCurrentNode] = useState<string | undefined>();
   const [currentPath, setCurrentPath] = useState<string[]>([]);
   const [openBlock, setOpenBlock] = useState<string | null>(null);
+  // Why the step being edited was refused by the rules of the ruleset.
+  const [stepError, setStepError] = useState<string | null>(null);
   const [advancing, setAdvancing] = useState(false);
   const [characterName, setCharacterName] = useState("");
   const [nodeErrors, setNodeErrors] = useState<Record<string, string>>({});
   const nameRef = useRef<HTMLInputElement>(null);
+  // Values computed by the rules from the steps validated so far.
+  const [derived, setDerived] = useState<Derived>({});
+  const previewSeq = useRef(0);
+  // What the free steps held when they were validated (or started with). Only
+  // this is sent: what is typed and not validated is dropped on close.
+  const [committed, setCommitted] = useState<Record<string, node["comp"]>>({});
+  // Steps of the path validated so far (what the preview is computed from).
+  const validatedRef = useRef<string[]>([]);
 
   const { style: themeStyle, fontImport } = useMemo(
     () => themeOverrides(dashboard.theme),
@@ -981,7 +1144,7 @@ export default function CharacterCreation({
           alert("no first node returned");
           return;
         }
-        setNodes({ [adapted.id]: adapted.node });
+        setNodes((prev) => ({ ...prev, [adapted.id]: adapted.node }));
         setCurrentNode(adapted.id);
         setCurrentPath([adapted.id]);
       } catch (e) {
@@ -1050,6 +1213,89 @@ export default function CharacterCreation({
   }, [blocks, nodes]);
 
   const activeBlockId = currentNode ? blockOfNode[currentNode] : undefined;
+  const componentMap = useMemo(() => nodesToComponentMap(nodes), [nodes]);
+
+  // Steps of the blocks that depend on nothing (name of the player,
+  // experience...): they are open from the start, outside of the path, and
+  // may stay empty. Numbers start at 0.
+  const freeNodeIds = useMemo(
+    () =>
+      dashboard.blocks.flatMap((b) => (b.free ? [b.free.node_id] : [])),
+    [dashboard.blocks],
+  );
+  useEffect(() => {
+    const free = dashboard.blocks.flatMap((b) => (b.free ? [b.free] : []));
+    if (free.length === 0) return;
+    setNodes((prev) => {
+      const next = { ...prev };
+      for (const f of free) {
+        if (next[f.node_id]) continue;
+        const adapted = adaptNode(f);
+        if (!adapted) continue;
+        const name = adapted.node.component_types[0]?.name;
+        const start = FIELD_DEFAULTS[f.template_id];
+        if (name && start !== undefined) adapted.node.comp = { [name]: start };
+        next[adapted.id] = adapted.node;
+      }
+      return next;
+    });
+    setCommitted((prev) => {
+      const next = { ...prev };
+      for (const f of free) {
+        const start = FIELD_DEFAULTS[f.template_id];
+        const name = adaptNode(f)?.node.component_types[0]?.name;
+        if (next[f.node_id] === undefined && name && start !== undefined)
+          next[f.node_id] = { [name]: start };
+      }
+      return next;
+    });
+  }, [dashboard.blocks]);
+
+  // The free steps required to forge, with the name of their block.
+  const requiredFree = useMemo(
+    () =>
+      dashboard.blocks.flatMap((b) =>
+        b.free?.required
+          ? [{ id: b.free.node_id, name: b.name, block_id: b.id }]
+          : [],
+      ),
+    [dashboard.blocks],
+  );
+
+  // The nodes as they are validated: the free steps hold their committed value
+  // and the ones that were never validated are left out.
+  const withCommitted = (base: nodeList, c: Record<string, node["comp"]>) => {
+    const next: nodeList = { ...base };
+    const ids: string[] = [];
+    for (const fid of freeNodeIds) {
+      if (c[fid] && base[fid]) {
+        next[fid] = { ...base[fid], comp: c[fid] };
+        ids.push(fid);
+      }
+    }
+    return { nodes: next, ids };
+  };
+
+  // Leaving a free step without validating it drops what was typed.
+  const closeModal = () => {
+    const fid = modalBlock?.free?.node_id;
+    if (fid && nodes[fid] && nodes[fid].comp !== committed[fid]) {
+      setNodes((prev) => ({
+        ...prev,
+        [fid]: { ...prev[fid], comp: committed[fid] ?? {} },
+      }));
+    }
+    setStepError(null);
+    setOpenBlock(null);
+  };
+
+  // Replaces the nodes of the path, the free steps stay.
+  const setPathNodes = (pathNodes: nodeList) =>
+    setNodes((prev) => {
+      const next: nodeList = { ...pathNodes };
+      for (const fid of freeNodeIds) if (prev[fid]) next[fid] = prev[fid];
+      return next;
+    });
 
   // Editing a step that is not the last one invalidates the steps after it:
   // they are locked again until this step is validated.
@@ -1062,12 +1308,15 @@ export default function CharacterCreation({
     });
 
   const setNodeComp = (nid: string, comp: node["comp"]) => {
+    setStepError(null);
     const index = currentPath.indexOf(nid);
+    if (index !== -1) validatedRef.current = currentPath.slice(0, index);
     if (index !== -1 && index < currentPath.length - 1) {
       const kept = currentPath.slice(0, index + 1);
       setNodes((prev) => {
         const next: nodeList = {};
         for (const k of kept) next[k] = prev[k];
+        for (const fid of freeNodeIds) if (prev[fid]) next[fid] = prev[fid];
         next[nid] = { ...prev[nid], comp, next: null };
         return next;
       });
@@ -1078,17 +1327,45 @@ export default function CharacterCreation({
     setNodes((prev) => ({ ...prev, [nid]: { ...prev[nid], comp } }));
   };
 
+  // Saves the validated steps as a draft and shows what the rules compute from
+  // them. Not awaited by the steps: an answer older than the last request is
+  // ignored.
+  const refreshDerived = (
+    validatedPath: string[],
+    free: Record<string, node["comp"]> = committed,
+  ) => {
+    validatedRef.current = validatedPath;
+    const seq = ++previewSeq.current;
+    const sent = withCommitted(nodes, free);
+    previewDerived(
+      ruleset_id,
+      character_id,
+      characterName.trim(),
+      [...validatedPath, ...sent.ids],
+      sent.nodes,
+    ).then((d) => {
+      if (d && seq === previewSeq.current) setDerived(d);
+    });
+  };
+
   const advance = async () => {
     const current = currentNode ? nodes[currentNode] : undefined;
     if (!current || !currentNode || current.last || advancing) return;
     setAdvancing(true);
     try {
+      const refused = await validateNode(ruleset_id, currentNode, nodes, currentPath);
+      if (refused) {
+        setStepError(refused);
+        return;
+      }
+      setStepError(null);
+      refreshDerived(currentPath.slice(0, currentPath.indexOf(currentNode) + 1));
       const ok = await getNextNode(
         ruleset_id,
         nodes,
         currentNode,
         currentPath,
-        setNodes,
+        setPathNodes,
         setCurrentNode,
         setCurrentPath,
       );
@@ -1096,6 +1373,69 @@ export default function CharacterCreation({
         clearError(currentNode);
         setOpenBlock(null);
       }
+    } finally {
+      setAdvancing(false);
+    }
+  };
+
+  // A free step is checked when it is filled, then its modal closes. Left
+  // empty, it is simply closed.
+  const finishFree = async (nid: string) => {
+    const n = nodes[nid];
+    if (!n || advancing) return;
+    if (!isFilled(n)) {
+      const { [nid]: _dropped, ...rest } = committed;
+      setCommitted(rest);
+      setStepError(null);
+      setOpenBlock(null);
+      refreshDerived(validatedRef.current, rest);
+      return;
+    }
+    setAdvancing(true);
+    try {
+      const refused = await validateNode(ruleset_id, nid, nodes, [nid]);
+      if (refused) {
+        setStepError(refused);
+        return;
+      }
+      const next = { ...committed, [nid]: n.comp };
+      setCommitted(next);
+      clearError(nid);
+      setStepError(null);
+      setOpenBlock(null);
+      refreshDerived(validatedRef.current, next);
+    } finally {
+      setAdvancing(false);
+    }
+  };
+
+  // The last step has no next one: it is checked, then its modal closes.
+  const finish = async () => {
+    if (!currentNode || advancing) return;
+    // some rules (hit points...) read the steps that are outside of the path
+    const lacking = requiredFree.filter((r) => !committed[r.id]);
+    if (lacking.length > 0) {
+      setStepError(`Fill first: ${lacking.map((r) => r.name).join(", ")}`);
+      return;
+    }
+    setAdvancing(true);
+    try {
+      const sent = withCommitted(nodes, committed);
+      const refused = await validateNode(
+        ruleset_id,
+        currentNode,
+        sent.nodes,
+        currentPath,
+        sent.ids,
+      );
+      if (refused) {
+        setStepError(refused);
+        return;
+      }
+      setStepError(null);
+      clearError(currentNode);
+      refreshDerived(currentPath);
+      setOpenBlock(null);
     } finally {
       setAdvancing(false);
     }
@@ -1110,8 +1450,10 @@ export default function CharacterCreation({
   if (!pathDone) missingParts.push("validate every step");
   else if (!currentPath.every((nid) => nodes[nid] && isFilled(nodes[nid])))
     missingParts.push("fill every step");
-  else if (currentPath.some((nid) => nodes[nid] && incompleteReason(nodes[nid])))
+  else if (currentPath.some((nid) => nodes[nid] && incompleteReason(nodes[nid], componentMap)))
     missingParts.push("complete every list");
+  for (const r of requiredFree)
+    if (!committed[r.id]) missingParts.push(`fill ${r.name}`);
   if (!characterName.trim()) missingParts.push("name your character");
   const canForge = missingParts.length === 0;
 
@@ -1120,12 +1462,13 @@ export default function CharacterCreation({
     setAdvancing(true);
     setNodeErrors({});
     try {
+      const sent = withCommitted(nodes, committed);
       const res = await submitCharacter(
         character_id,
         ruleset_id,
         characterName.trim(),
-        currentPath,
-        nodes,
+        [...currentPath, ...sent.ids],
+        sent.nodes,
       );
       router.push(`/characters/${res.id}`);
     } catch (e) {
@@ -1187,18 +1530,26 @@ export default function CharacterCreation({
                   <BlockCard
                     block={blockById.get(block.id) ?? block}
                     nodes={nodes}
+                    derived={derived}
                     active={block.id === activeBlockId}
                     errors={errorsByBlock[block.id] ?? []}
-                    onOpen={() => setOpenBlock(block.id)}
+                    onOpen={() => {
+                      setStepError(null);
+                      setOpenBlock(block.id);
+                    }}
                   />
                 ))}
               </div>
               <CharacterPanel
                 blocks={blocks}
                 nodes={nodes}
+                derived={derived}
                 currentPath={currentPath}
                 characterName={characterName}
-                onOpen={setOpenBlock}
+                onOpen={(id) => {
+                  setStepError(null);
+                  setOpenBlock(id);
+                }}
               />
             </div>
           )}
@@ -1251,12 +1602,23 @@ export default function CharacterCreation({
           nodes={nodes}
           currentNode={currentNode}
           setNodeComp={setNodeComp}
-          onClose={() => setOpenBlock(null)}
+          onClose={closeModal}
           onAdvance={advance}
+          onDone={finish}
+          freeNodeIds={freeNodeIds}
+          onFree={finishFree}
+          suggestionsFor={(nid) =>
+            fieldSuggestions(nodes, currentPath, nodes[nid]?.comp_id ?? "")
+          }
+          error={stepError}
           advancing={advancing}
+          needs={requiredFree.filter((r) => !committed[r.id])}
+          onOpenBlock={(id) => {
+            closeModal();
+            setOpenBlock(id);
+          }}
           themeStyle={themeStyle}
           errors={nodeErrors}
-          onConfirm={clearError}
         />
       )}
     </div>

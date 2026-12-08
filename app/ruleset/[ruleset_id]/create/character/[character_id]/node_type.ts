@@ -1,5 +1,4 @@
 import { type } from "@/components/TypedSetters/typed_setter.type";
-import { toInterface } from "@/components/TypedSetters/to_interface";
 
 export interface node {
   id?: string;
@@ -23,13 +22,13 @@ export function adaptNode(res: any): { id: string; node: node } | null {
   return {
     id: data.node_id,
     node: {
-      type_id: t.id,
+      type_id: t.type_id,
       comp_id: data.template_id,
       name: data.name ?? t.name ?? t.base ?? "Step",
       last: data.final === true,
       comp: {},
       next: null,
-      component_types: [toInterface(t, t.name ?? t.base ?? "Value", t.id)],
+      component_types: [{ ...t, name: t.name ?? t.base ?? "Value" }],
     },
   };
 }
@@ -38,7 +37,22 @@ export function adaptNode(res: any): { id: string; node: node } | null {
 // the whole component. This is what the API expects in node_values.
 export function getNodeValue(n: node) {
   const types = n.component_types ?? [];
-  return types.length === 1 ? n.comp[types[0].name] : n.comp;
+  return types.length === 1
+    ? n.comp[types[0].name ?? types[0].base ?? "Value"]
+    : n.comp;
+}
+
+// Converts a nodeList into a ComponentMap ({ [comp_id]: value }) expected by
+// the type validation API.
+export function nodesToComponentMap(nodes: nodeList): Record<string, unknown> {
+  const components: Record<string, unknown> = {};
+  for (const n of Object.values(nodes)) {
+    const val = getNodeValue(n);
+    if (val !== undefined) {
+      components[n.comp_id] = val;
+    }
+  }
+  return components;
 }
 
 export interface nodeList {

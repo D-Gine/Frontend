@@ -1,6 +1,7 @@
 import { Dispatch } from "react";
 import { API_URL } from "@/constants/api_url";
 import { nodeList, adaptNode, getNodeValue } from "./node_type";
+import { EQUIPMENT_TEMPLATE, fixedEquipment } from "./equipment_defaults";
 
 function buildTree(ids: string[], nodeKey: string) {
   let tree: any = undefined;
@@ -51,9 +52,6 @@ export async function getNextNode(
 
     const res = await resp.json();
     const adapted = adaptNode(res);
-    console.log(
-      `node id: ${adapted?.id} -> component id: ${adapted?.node.comp_id}`,
-    );
 
     if (!adapted) {
       setNodes({
@@ -65,6 +63,12 @@ export async function getNextNode(
     const { id: nextId, node: nextNode } = adapted;
     const kept: nodeList = {};
     for (const nid of pathUntilCurrent) kept[nid] = nodes[nid];
+
+    if (nextNode.comp_id === EQUIPMENT_TEMPLATE) {
+      const items = fixedEquipment(kept, pathUntilCurrent);
+      const name = nextNode.component_types[0]?.name;
+      if (items && name) nextNode.comp = { [name]: { items } };
+    }
 
     setNodes({
       ...kept,
