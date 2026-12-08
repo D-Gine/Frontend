@@ -540,10 +540,9 @@ function BlockCard({
       ) : (
         <>
           <span className="sheet-bonds" aria-hidden>
-            <span className="sheet-chain sheet-chain--a" />
-            <span className="sheet-chain sheet-chain--b" />
-            <span className="sheet-chain sheet-chain--c" />
-            <span className="sheet-chain sheet-chain--d" />
+            {["top", "left", "bottom", "right", "h1", "h2", "h3"].map((part) => (
+              <span key={part} className={`sheet-vine sheet-vine--${part}`} />
+            ))}
           </span>
           <span className="sr-only">Locked</span>
         </>
