@@ -1,6 +1,6 @@
 import { Glyph, artFor, glyphCredit } from "./icons";
 import { parseDescription } from "./description";
-import type { Option } from "./types";
+import { cleanLabel, type Option } from "./types";
 import type { ReactNode } from "react";
 
 // The full sheet of the selected choice: illustration (or emblem), summary,
@@ -24,7 +24,7 @@ export default function OptionDetail({ option, footer }: { option: Option; foote
         <header className="ts-detail-head">
           {!art && <Glyph icon={option.icon} className="ts-detail-glyph" />}
           <div>
-            <h4 className="ts-detail-title">{option.label}</h4>
+            <h4 className="ts-detail-title">{cleanLabel(option.label)}</h4>
             {summary && <p className="ts-detail-summary">{summary}</p>}
           </div>
         </header>

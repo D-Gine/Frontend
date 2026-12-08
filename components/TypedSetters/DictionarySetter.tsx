@@ -150,7 +150,7 @@ function FreeDictionary({
         onClick={() => setRows([...rows, { key: "", value: "" }])}
       >
         <Plus size={16} aria-hidden />
-        Ajouter
+        Add
       </button>
       {validationError && (
         <p className="ts-note ts-note--error" role="alert">

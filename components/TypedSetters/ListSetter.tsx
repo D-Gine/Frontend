@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useParams } from "next/navigation";
 import { getListLayout } from "./lists";
+import EnumGrimoire from "./lists/EnumGrimoire";
 import { TypedSetter } from "./typed_setter.type";
 import { useTypes } from "./type_cache";
 import { TypeComponents } from "./utils";
@@ -140,7 +141,7 @@ export default function ListSetter({
           type="button"
           onClick={() => setter({ ...component, [name]: [...items, undefined] })}
         >
-          + Ajouter
+          + Add
         </button>
       )}
       {items.length > minLength && (
@@ -148,7 +149,7 @@ export default function ListSetter({
           type="button"
           onClick={() => setter({ ...component, [name]: items.slice(0, -1) })}
         >
-          − Retirer le dernier
+          − Remove the last
         </button>
       )}
     </div>
@@ -159,6 +160,37 @@ export default function ListSetter({
       {validationError}
     </p>
   );
+
+  // several values of an enum: a grimoire (search, filters, details) rather than
+  // a stack of drop-downs, unless the sheet asks for another layout
+  const isEnumItem = nested.base === "enum" || nested.base === "enum_tag";
+  const asGrimoire =
+    isEnumItem && !variable && count >= 2 && restrictions.display !== "stack" && restrictions.display !== "grid";
+  if (asGrimoire) {
+    const itemRestrictions = (itemInterface.restrictions ?? {}) as Record<string, unknown>;
+    const only = Array.isArray(itemRestrictions.only)
+      ? (itemRestrictions.only as string[])
+      : dependency?.from;
+    const exclude = [
+      ...taken,
+      ...(Array.isArray(itemRestrictions.exclude) ? (itemRestrictions.exclude as string[]) : []),
+      ...takenElsewhere(itemRestrictions, components),
+    ];
+    return (
+      <>
+        <EnumGrimoire
+          itemInterface={itemInterface as never}
+          items={items}
+          count={count}
+          title={name}
+          only={only}
+          exclude={exclude}
+          onChange={(next) => setter({ ...component, [name]: next })}
+        />
+        {error_text}
+      </>
+    );
+  }
 
   if (count === 1) {
     return (

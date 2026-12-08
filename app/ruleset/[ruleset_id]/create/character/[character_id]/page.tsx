@@ -361,7 +361,7 @@ function incompleteReason(n: node, components: ComponentMap): string | null {
     const value = n.comp[valueKey(t)];
     const filled = Array.isArray(value) ? value.filter(hasValue).length : 0;
     if (filled < required) {
-      return `${required} choix attendus, ${filled} rempli${filled > 1 ? "s" : ""}.`;
+      return `${required} choice${required > 1 ? "s" : ""} expected, ${filled} filled.`;
     }
   }
   return null;
