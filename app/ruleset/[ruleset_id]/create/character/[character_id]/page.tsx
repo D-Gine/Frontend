@@ -23,7 +23,6 @@ import {
   renderDashboard,
   themeOverrides,
 } from "./dashboard";
-import { sheetSections } from "./sheet_sections";
 import type { LucideIcon } from "lucide-react";
 import { DEFAULT_ICONS, ICON_LIBRARY } from "@/components/TypedSetters/choosers/icons";
 import "./sheet.css";
@@ -496,8 +495,6 @@ function BlockCard({
     statsCard ||
     (onlyNode && (single || isStatNode(loaded[0].node)) && block.variant !== "bar");
   const complete = loaded.length > 0 && filled === loaded.length && errors.length === 0;
-  // nothing in it yet: the card says so instead of showing a bare dash
-  const untouched = unlocked && loaded.length > 0 && filled === 0 && derivedRows.length === 0;
 
   const vines = (extra?: string) => (
     <span
@@ -517,8 +514,6 @@ function BlockCard({
         block.variant && `sheet-block--${block.variant}`,
         block.optional && block.id !== NAME_BLOCK_ID && "sheet-block--optional",
         unlocked ? "sheet-unlock" : "sheet-block--locked",
-        complete && "sheet-block--done",
-        untouched && "sheet-block--todo",
         releasing && "sheet-block--releasing",
         active && "sheet-active",
         display && "sheet-block--display",
@@ -533,11 +528,7 @@ function BlockCard({
           {unlocked && block.description && (
             <p className="sheet-block-desc">{block.description}</p>
           )}
-          {!unlocked && <span className="sheet-lock-note">Locked</span>}
         </div>
-        {unlocked && block.optional && block.id !== NAME_BLOCK_ID && (
-          <span className="sheet-block-tag">Optional</span>
-        )}
         {loaded.length > 0 && !single && !display && (
           <span className="sheet-block-count">
             {filled}/{loaded.length}
@@ -576,8 +567,6 @@ function BlockCard({
                   value={scoreRow?.value ?? statNode.comp[valueKey(nodeType(statNode)!)]}
                   modifiers={modifierRow?.value}
                 />
-              ) : untouched ? (
-                <span className="sheet-todo">To fill</span>
               ) : (
                 <CardNodeValue n={loaded[0].node} />
               )}
@@ -594,11 +583,7 @@ function BlockCard({
                       !isFilled(n) && "sheet-row-val--empty",
                     )}
                   >
-                    {isFilled(n) ? (
-                      <NodeValue n={n} stacked={single || isCollection(n)} />
-                    ) : (
-                      <span className="sheet-todo">To fill</span>
-                    )}
+                    <NodeValue n={n} stacked={single || isCollection(n)} />
                   </span>
                 </li>
               ))}
@@ -1718,7 +1703,7 @@ export default function CharacterCreation({
                       setOpenBlock(block.id);
                     }}
                   />
-                ), sheetSections(dashboard.sections, dashboard.blocks))}
+                ))}
               </div>
               <CharacterPanel
                 blocks={blocks}
