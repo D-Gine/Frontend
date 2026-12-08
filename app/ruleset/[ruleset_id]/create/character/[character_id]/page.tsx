@@ -9,6 +9,7 @@ import { useTypes } from "@/components/TypedSetters/type_cache";
 import { useRulesetId } from "@/components/TypedSetters/ruleset_id";
 import { resolveDependency } from "@/components/TypedSetters/dependent_choices";
 import { SubmitError, submitCharacter } from "./submit";
+import { friendlyError } from "./friendly_errors";
 import { type as TypeShape } from "@/components/TypedSetters/typed_setter.type";
 import { node, nodeList, adaptNode, nodesToComponentMap } from "./node_type";
 import { Derived, previewDerived } from "./preview";
@@ -1087,7 +1088,7 @@ function BlockModal({
               />
               {errors[activeNid] && (
                 <p className="sheet-field-error" role="alert">
-                  {errors[activeNid]}
+                  {friendlyError(errors[activeNid])}
                 </p>
               )}
               {isCurrent && !n.last && incompleteReason(n, componentsMap) && (
@@ -1112,7 +1113,7 @@ function BlockModal({
               )}
               {(isCurrent || isFree) && error && (
                 <p className="sheet-step-error" role="alert">
-                  {error}
+                  {friendlyError(error)}
                 </p>
               )}
               {isFree ? (
@@ -1172,6 +1173,7 @@ export default function CharacterCreation({
   const [openBlock, setOpenBlock] = useState<string | null>(null);
   // Why the step being edited was refused by the rules of the ruleset.
   const [stepError, setStepError] = useState<string | null>(null);
+  const [forgeError, setForgeError] = useState<string | null>(null);
   const [advancing, setAdvancing] = useState(false);
   const [characterName, setCharacterName] = useState("");
   const [nodeErrors, setNodeErrors] = useState<Record<string, string>>({});
@@ -1491,7 +1493,7 @@ export default function CharacterCreation({
     // some rules (hit points...) read the steps that are outside of the path
     const lacking = requiredFree.filter((r) => !committed[r.id]);
     if (lacking.length > 0) {
-      setStepError(`Fill first: ${lacking.map((r) => r.name).join(", ")}`);
+      setStepError(`À remplir d'abord : ${lacking.map((r) => r.name).join(", ")}`);
       return;
     }
     setAdvancing(true);
@@ -1537,6 +1539,7 @@ export default function CharacterCreation({
     if (!canForge || advancing) return;
     setAdvancing(true);
     setNodeErrors({});
+    setForgeError(null);
     try {
       const sent = withCommitted(nodes, committed);
       const res = await submitCharacter(
@@ -1551,8 +1554,9 @@ export default function CharacterCreation({
       console.error(e);
       if (e instanceof SubmitError && Object.keys(e.fields).length > 0) {
         setNodeErrors(e.fields);
+        setForgeError(null);
       } else {
-        alert(e instanceof Error ? e.message : "Failed to create the character");
+        setForgeError(e instanceof Error ? e.message : "Failed to create the character");
       }
     } finally {
       setAdvancing(false);
@@ -1565,7 +1569,9 @@ export default function CharacterCreation({
     [blocks],
   );
 
-  const errorEntries = Object.entries(nodeErrors);
+  const errorEntries = Object.entries(nodeErrors).map(
+    ([nid, message]): [string, string] => [nid, friendlyError(message)],
+  );
   const errorsByBlock: Record<string, string[]> = {};
   for (const [nid, message] of errorEntries) {
     const bid = blockOfNode[nid];
@@ -1627,6 +1633,17 @@ export default function CharacterCreation({
                   setOpenBlock(id);
                 }}
               />
+            </div>
+          )}
+
+          {forgeError && (
+            <div className="sheet-errors" role="alert">
+              <p className="sheet-errors-title">La forge a échoué</p>
+              <ul>
+                <li>
+                  <span>{friendlyError(forgeError)}</span>
+                </li>
+              </ul>
             </div>
           )}
 
