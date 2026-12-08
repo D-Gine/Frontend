@@ -12,7 +12,7 @@ import { SubmitError, submitCharacter } from "./submit";
 import { friendlyError } from "./friendly_errors";
 import { type as TypeShape } from "@/components/TypedSetters/typed_setter.type";
 import { node, nodeList, adaptNode, nodesToComponentMap } from "./node_type";
-import { Derived, previewDerived } from "./preview";
+import { Derived, previewDerived, readDerived } from "./preview";
 import { FIELD_DEFAULTS, fieldSuggestions } from "./field_defaults";
 import { validateNode } from "./validate_node";
 import { getNextNode } from "./get_next_node";
@@ -1237,6 +1237,20 @@ export default function CharacterCreation({
   const [nodeErrors, setNodeErrors] = useState<Record<string, string>>({});
   // Values computed by the rules from the steps validated so far.
   const [derived, setDerived] = useState<Derived>({});
+  const [previewError, setPreviewError] = useState<string | null>(null);
+
+  // A character that was already started keeps what the rules computed for it:
+  // show it right away instead of waiting for the next validated step.
+  useEffect(() => {
+    if (!ruleset_id || !character_id) return;
+    let cancelled = false;
+    readDerived(ruleset_id, character_id).then((d) => {
+      if (!cancelled && d) setDerived((prev) => (Object.keys(prev).length ? prev : d));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ruleset_id, character_id]);
   const previewSeq = useRef(0);
   // What the free steps held when they were validated (or started with). Only
   // this is sent: what is typed and not validated is dropped on close.
@@ -1487,8 +1501,14 @@ export default function CharacterCreation({
       nameOf(free),
       [...validatedPath, ...sent.ids],
       sent.nodes,
-    ).then((d) => {
-      if (d && seq === previewSeq.current) setDerived(d);
+    ).then((p) => {
+      if (seq !== previewSeq.current) return;
+      if ("derived" in p) {
+        setDerived(p.derived);
+        setPreviewError(null);
+      } else {
+        setPreviewError(p.error);
+      }
     });
   };
 
@@ -1716,6 +1736,17 @@ export default function CharacterCreation({
                   setOpenBlock(id);
                 }}
               />
+            </div>
+          )}
+
+          {previewError && (
+            <div className="sheet-errors" role="alert">
+              <p className="sheet-errors-title">The computed blocks could not be updated</p>
+              <ul>
+                <li>
+                  <span>{friendlyError(previewError)}</span>
+                </li>
+              </ul>
             </div>
           )}
 
