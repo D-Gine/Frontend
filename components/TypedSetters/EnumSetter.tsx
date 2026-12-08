@@ -9,6 +9,7 @@ import { useEnumOptions } from "./enum_options";
 import { useRulesetId } from "./ruleset_id";
 import { TypedSetter } from "./typed_setter.type";
 import { useTypeValidation } from "./use_type_validation";
+import GenerateButton from "./GenerateButton";
 import "./setters.css";
 
 const isSet = (v: unknown) => v !== undefined && v !== null && v !== "";
@@ -68,6 +69,11 @@ export default function EnumSetter({
 
   return (
     <div className="ts-field">
+      <GenerateButton
+        typeId={type_interface.type_id}
+        components={components}
+        onGenerated={(next) => setter({ ...component, [name]: next })}
+      />
       {choices.length > 0 ? (
         <Chooser
           options={choices}

@@ -4,6 +4,7 @@ import { getNumberInput } from "./numbers";
 import { useNumberField } from "./numbers/useNumberField";
 import { TypedSetter } from "./typed_setter.type";
 import { useTypeValidation } from "./use_type_validation";
+import GenerateButton from "./GenerateButton";
 import "./setters.css";
 
 export default function IntSetter({
@@ -30,6 +31,11 @@ export default function IntSetter({
   const NumberInput = getNumberInput(restrictions.display);
   return (
     <>
+      <GenerateButton
+        typeId={type_interface.type_id}
+        components={components}
+        onGenerated={(value) => setter({ ...component, [name]: value })}
+      />
       <NumberInput field={field} label={name} />
       {validationError && (
         <p className="ts-note ts-note--error" role="alert">
