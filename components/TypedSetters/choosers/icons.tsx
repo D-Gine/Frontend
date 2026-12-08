@@ -47,12 +47,67 @@ export const DEFAULT_ICONS: Record<string, string> = {
   wizard: "wand",
 };
 
+// Emblems of the classes and the races (game-icons.net, CC BY 3.0: see
+// public/images/icons/CREDITS.md), with the name of their author.
+const GLYPHS: Record<string, { author: string; folder: "classes" | "races" }> = {
+  barbarian: { author: "Delapouite", folder: "classes" },
+  bard: { author: "Delapouite", folder: "classes" },
+  cleric: { author: "Lorc", folder: "classes" },
+  druid: { author: "Cathelineau", folder: "classes" },
+  fighter: { author: "Lorc", folder: "classes" },
+  monk: { author: "Lorc", folder: "classes" },
+  paladin: { author: "Delapouite", folder: "classes" },
+  ranger: { author: "Delapouite", folder: "classes" },
+  rogue: { author: "Lorc", folder: "classes" },
+  sorcerer: { author: "Lorc", folder: "classes" },
+  warlock: { author: "Delapouite", folder: "classes" },
+  wizard: { author: "Delapouite", folder: "classes" },
+  dragonborn: { author: "Lorc", folder: "races" },
+  dwarf: { author: "Delapouite", folder: "races" },
+  elf: { author: "Delapouite", folder: "races" },
+  gnome: { author: "Cathelineau", folder: "races" },
+  "half-elf": { author: "Delapouite", folder: "races" },
+  "half-orc": { author: "Delapouite", folder: "races" },
+  halfling: { author: "Delapouite", folder: "races" },
+  human: { author: "Delapouite", folder: "races" },
+  tiefling: { author: "Delapouite", folder: "races" },
+};
+
+const GLYPH_PATH = /^\/images\/icons\/(classes|races)\/([a-z-]+)\.svg$/;
+
+const slugOf = (label: string) =>
+  label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+export function glyphFor(label: string): string | undefined {
+  const glyph = GLYPHS[slugOf(label)];
+  return glyph ? `/images/icons/${glyph.folder}/${slugOf(label)}.svg` : undefined;
+}
+
+export function glyphCredit(icon?: string): string | undefined {
+  const match = icon ? GLYPH_PATH.exec(icon) : null;
+  const glyph = match ? GLYPHS[match[2]] : undefined;
+  return glyph ? `Emblem by ${glyph.author}, game-icons.net (CC BY 3.0)` : undefined;
+}
+
 export function resolveIcon(option: Option, icons: Record<string, string> = {}) {
   return (
     option.icon ??
     icons[option.label] ??
     icons[option.key] ??
+    glyphFor(option.label) ??
     DEFAULT_ICONS[option.label.toLowerCase()]
+  );
+}
+
+// An emblem is a mask filled with the accent color of the sheet.
+export function Glyph({ icon, className }: { icon?: string; className?: string }) {
+  if (!icon || !GLYPH_PATH.test(icon)) return null;
+  return (
+    <span
+      className={className ?? "ts-glyph"}
+      style={{ "--glyph": `url(${icon})` } as React.CSSProperties}
+      aria-hidden
+    />
   );
 }
 
@@ -60,7 +115,9 @@ export function OptionIcon({ icon, label }: { icon?: string; label: string }) {
   const Icon = icon ? ICON_LIBRARY[icon] : undefined;
   return (
     <span className="ts-tile-icon" aria-hidden>
-      {Icon ? (
+      {icon && GLYPH_PATH.test(icon) ? (
+        <Glyph icon={icon} />
+      ) : Icon ? (
         <Icon size={34} strokeWidth={1.6} />
       ) : icon && IMAGE.test(icon) ? (
         <img src={icon} alt="" />
