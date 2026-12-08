@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { TypeComponents } from "@/components/TypedSetters/utils";
@@ -417,6 +417,22 @@ function vineVariant(id: string): number {
   return h % 6;
 }
 
+/** True when the content of the element is taller than the element (it is cut off). */
+function useClipped<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [clipped, setClipped] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => setClipped(el.scrollHeight > el.clientHeight + 2);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    return () => observer.disconnect();
+  });
+  return [ref, clipped] as const;
+}
+
 function BlockCard({
   block,
   nodes,
@@ -435,6 +451,7 @@ function BlockCard({
   const loaded = getBlockNodes(block, nodes);
   const derivedRows = getDerivedRows(block, derived);
   const unlocked = loaded.length > 0 || derivedRows.length > 0;
+  const [contentRef, clipped] = useClipped<HTMLElement>();
 
   const filled = loaded.filter(({ node: n }) => isFilled(n)).length;
   const single =
@@ -492,7 +509,7 @@ function BlockCard({
       {unlocked ? (
         <>
           {display ? (
-            <div className="sheet-display">
+            <div ref={contentRef as React.RefObject<HTMLDivElement>} className={cx("sheet-display", clipped && "is-clipped")}>
               {statsCard && statNode ? (
                 <CardStats
                   t={nodeType(statNode)!}
@@ -504,7 +521,7 @@ function BlockCard({
               )}
             </div>
           ) : (
-            <ul className="sheet-rows">
+            <ul ref={contentRef as React.RefObject<HTMLUListElement>} className={cx("sheet-rows", clipped && "is-clipped")}>
               {loaded.map(({ nid, node: n }) => (
                 <li key={nid} className="sheet-row">
                   {!single && <span className="sheet-row-name">{n.name}</span>}
