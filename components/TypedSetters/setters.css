@@ -472,18 +472,22 @@
   opacity: .5;
   z-index: 0;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, rgba(0, 0, 0, .4) 35%, #000 80%);
-  mask-image: linear-gradient(90deg, transparent 0, rgba(0, 0, 0, .4) 35%, #000 80%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, rgba(0, 0, 0, .22) 40%, #000 78%);
+  mask-image: linear-gradient(90deg, transparent 0, rgba(0, 0, 0, .22) 40%, #000 78%);
 }
 /* the title and the summary run across; the rest keeps to the left and only just reaches the picture */
 .ts-slide .ts-detail--art:has(.ts-detail-art:is([src*="/races/"], [src*="/backgrounds/"])) .ts-detail-main { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .ts-slide .ts-detail--art:has(.ts-detail-art:is([src*="/races/"], [src*="/backgrounds/"])) .ts-detail-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px 16px; padding-top: 6px; }
-.ts-slide .ts-detail--art:has(.ts-detail-art:is([src*="/races/"], [src*="/backgrounds/"])) .ts-detail-main > :not(.ts-detail-head) { max-width: 82%; }
+.ts-slide .ts-detail--art:has(.ts-detail-art:is([src*="/races/"], [src*="/backgrounds/"])) .ts-detail-main > :not(.ts-detail-head) {
+  /* as wide as the picture leaves, but never narrower than 70% nor wider than 82% */
+  max-width: min(82%, max(70%, calc(100% - var(--art-w) * .4)));
+}
+.ts-slide { --art-w: calc((80vh - 14rem) * .92); }
 
 /* the traits of a race: a small icon each */
 .ts-traits { display: flex; flex-wrap: wrap; gap: 5px 6px; margin: 2px 0 0; padding: 0; list-style: none; }
-.ts-slide .ts-detail-section p { font-size: .86rem; line-height: 1.32; }
-.ts-slide .ts-detail--art .ts-detail-section { padding-top: 6px; line-height: 1.32; }
+.ts-slide .ts-detail-section p { font-size: .86rem; line-height: 1.28; }
+.ts-slide .ts-detail--art .ts-detail-section { padding-top: 6px; line-height: 1.28; }
 /* the name of a section runs into its text (one line saved per section) */
 .ts-slide .ts-detail--art .ts-detail-section h5 { display: inline; margin: 0 .6em 0 0; }
 .ts-slide .ts-detail--art .ts-detail-section h5 + p { display: inline; }
