@@ -7,19 +7,19 @@ import { TypedSetter } from "./typed_setter.type";
 import { useTypes } from "./type_cache";
 import { TypeComponents } from "./utils";
 import { withOverrides } from "./overrides";
+import { useRulesetId } from "./ruleset_id";
 import "./setters.css";
 
 const hasValue = (v: unknown) => v !== undefined && v !== null && v !== "";
 
 export default function ListSetter({ setter, component, type_interface }: TypedSetter) {
   const { name, metadata } = type_interface;
-  const params = useParams<{ ruleset_id: string }>();
-
+  const rulesetId = useRulesetId();
   const itemTypeId: string | undefined =
     typeof metadata.item_type === "string" ? metadata.item_type : undefined;
   const fetchItem = !metadata.nested && !!itemTypeId;
   const { types, loading, error } = useTypes(
-    metadata.nested || !itemTypeId ? undefined : params?.ruleset_id,
+    metadata.nested || !itemTypeId ? undefined : rulesetId,
     metadata.nested || !itemTypeId ? {} : { item: itemTypeId },
   );
 

@@ -8,14 +8,14 @@ import { TypedSetter } from "./typed_setter.type";
 import { useTypes } from "./type_cache";
 import { TypeComponents } from "./utils";
 import { withOverrides } from "./overrides";
+import { useRulesetId } from "./ruleset_id";
 import "./setters.css";
 
 type Row = { key: string; value: string };
 
 function InterfaceDictionary({ setter, component, type_interface }: TypedSetter) {
   const { name, metadata } = type_interface;
-  const params = useParams<{ id?: string; ruleset_id?: string }>();
-  const rulesetId = params?.ruleset_id ?? params?.id;
+  const rulesetId = useRulesetId();
   const fields: Record<string, string> = metadata.interface;
   const { types, loading, error } = useTypes(rulesetId, fields);
 
