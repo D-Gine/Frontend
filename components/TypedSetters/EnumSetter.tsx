@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { getChooser } from "./choosers";
+import Grimoire from "./choosers/Grimoire";
 import OptionDetail from "./choosers/OptionDetail";
 import { resolveIcon } from "./choosers/icons";
 import { sameValue, toOption } from "./choosers/types";
@@ -65,22 +66,36 @@ export default function EnumSetter({
     return !exclude.includes(option.key);
   });
 
-  const Chooser = getChooser(restrictions.display);
+  // no layout asked by the sheet: tiles for a short list, a grimoire (search,
+  // filters, details) for a long one
+  const display: unknown = restrictions.display ?? (choices.length > 12 ? "grimoire" : "cards");
+  const grimoire = display === "grimoire";
+  const Chooser = getChooser(display);
   const picked = invalid ? undefined : choices.find((option) => sameValue(option, value));
 
   return (
     <div className="ts-field">
       {choices.length > 0 ? (
-        <Chooser
-          options={choices}
-          value={invalid ? undefined : value}
-          onChange={(next) => setter({ ...component, [name]: next })}
-          label={name}
-        />
+        grimoire ? (
+          <Grimoire
+            options={choices}
+            selected={picked ? [picked.value] : []}
+            count={1}
+            title={name}
+            onChange={(values) => setter({ ...component, [name]: values[0] })}
+          />
+        ) : (
+          <Chooser
+            options={choices}
+            value={invalid ? undefined : value}
+            onChange={(next) => setter({ ...component, [name]: next })}
+            label={name}
+          />
+        )
       ) : (
         !loading && !error && <p className="ts-note">No option available</p>
       )}
-      {picked && restrictions.display !== "slides" && <OptionDetail option={picked} />}
+      {picked && display !== "slides" && !grimoire && <OptionDetail option={picked} />}
       {loading && <p className="ts-note">loading…</p>}
       {error && (
         <p className="ts-note ts-note--error" role="alert">

@@ -8,7 +8,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
-import Dropdown from "../DropDown/Dropdown";
+import Grimoire from "./choosers/Grimoire";
 import { useEnumOptions } from "./enum_options";
 import { getPath } from "./dependent_choices";
 import { TypedSetter } from "./typed_setter.type";
@@ -181,7 +181,7 @@ function Guided({
     option
       .map(([kind, ref, n]) => {
         const prefix = n > 1 ? `${n} × ` : "";
-        return kind === "item" ? `${prefix}${label(ref)}` : `${prefix}${readable(ref)} au choix`;
+        return kind === "item" ? `${prefix}${label(ref)}` : `${prefix}${readable(ref)} of your choice`;
       })
       .join(" + ");
 
@@ -207,16 +207,18 @@ function Guided({
         return (
           <div key={g} className="ts-subfield">
             <span className="ts-subfield-label">
-              {options.length > 1 ? `Choix ${g + 1}` : "To choose"}
+              {options.length > 1 ? `Choice ${g + 1}` : "To choose"}
             </span>
-            {options.length > 1 &&
-              options.map((option, o) => (
-                <label key={o} className="ts-guide-option">
-                  <input
-                    type="radio"
-                    name={`${name}-group-${g}`}
-                    checked={selected === o}
-                    onChange={() => {
+            {options.length > 1 && (
+              <div className="ts-guide-cards" role="radiogroup" aria-label={`Choice ${g + 1}`}>
+                {options.map((option, o) => (
+                  <button
+                    key={o}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected === o}
+                    className="ts-guide-card"
+                    onClick={() => {
                       setChoice((c) => c.map((v, i) => (i === g ? o : v)));
                       setPicks((p) => {
                         const next = { ...p };
@@ -224,21 +226,28 @@ function Guided({
                         return next;
                       });
                     }}
-                  />
-                  <span>{optionText(option)}</span>
-                </label>
-              ))}
+                  >
+                    <span className="ts-guide-card-letter" aria-hidden>
+                      {String.fromCharCode(97 + o)}
+                    </span>
+                    <span>{optionText(option)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             {options.length === 1 && selected === undefined && choice[g] === undefined && (
               // a single option needs no selection of its own
               <SingleOption onMount={() => setChoice((c) => c.map((v, i) => (i === g ? 0 : v)))} />
             )}
             {slots.map((cat, slot) => (
               <div key={slot} className="ts-guide-pick">
-                <Dropdown
-                  current_value={picks[`${g}.${slot}`] as never}
-                  value_list={pickOptions(cat) as never}
-                  onChange={(id: unknown) =>
-                    setPicks((p) => ({ ...p, [`${g}.${slot}`]: id as string }))
+                <Grimoire
+                  options={pickOptions(cat).map((o) => ({ key: o.id, value: o.id, label: o.name, raw: o }))}
+                  selected={picks[`${g}.${slot}`] ? [picks[`${g}.${slot}`]] : []}
+                  count={1}
+                  title={readable(cat)}
+                  onChange={(values) =>
+                    setPicks((p) => ({ ...p, [`${g}.${slot}`]: values[0] as string }))
                   }
                 />
               </div>
