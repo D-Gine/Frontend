@@ -63,25 +63,25 @@ export default function SlideChooser({ options, value, onChange, label }: Choose
         aria-roledescription="slide"
         aria-label={`${index + 1} / ${count} : ${option.label}`}
       >
-        <OptionDetail
-          option={option}
-          footer={
-            <button
-              type="button"
-              className="ts-slide-choose"
-              onClick={() => onChange(option.value)}
-              aria-pressed={isChosen}
-            >
-              {isChosen ? (
-                <>
-                  <Check size={16} strokeWidth={3} aria-hidden /> Chosen
-                </>
-              ) : (
-                "Choose"
-              )}
-            </button>
-          }
-        />
+        <div className="ts-slide-body">
+          <OptionDetail option={option} />
+        </div>
+        <div className="ts-slide-foot">
+          <button
+            type="button"
+            className="ts-slide-choose"
+            onClick={() => onChange(option.value)}
+            aria-pressed={isChosen}
+          >
+            {isChosen ? (
+              <>
+                <Check size={16} strokeWidth={3} aria-hidden /> Chosen
+              </>
+            ) : (
+              "Choose"
+            )}
+          </button>
+        </div>
       </div>
 
       <button

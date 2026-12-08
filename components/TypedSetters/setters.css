@@ -339,8 +339,10 @@
 .ts-slides .ts-arrow { align-self: center; }
 .ts-slide {
   min-width: 0;
-  height: min(26rem, 60vh);
-  overflow-y: auto;
+  height: min(28rem, 62vh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border: 1px solid var(--ts-line);
   border-radius: 3px;
   background: color-mix(in srgb, var(--ts-accent) 4%, var(--ts-paper));
@@ -348,6 +350,14 @@
   animation: ts-slide-in-next .3s ease both;
 }
 .ts-slide--prev { animation-name: ts-slide-in-prev; }
+/* the text scrolls, the Choose button stays visible at the bottom of the slide */
+.ts-slide-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.ts-slide-foot {
+  flex: none;
+  padding: 10px 22px 14px;
+  border-top: 1px solid var(--ts-line);
+  background: color-mix(in srgb, var(--ts-accent) 4%, var(--ts-paper));
+}
 .ts-slide--chosen {
   border: 2px solid var(--ts-accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ts-accent) 18%, transparent);
@@ -369,9 +379,7 @@
 .ts-slide-choose {
   display: inline-flex;
   align-items: center;
-  align-self: flex-start;
   gap: 6px;
-  margin-top: 4px;
   padding: 10px 26px;
   border: 1px solid var(--ts-accent);
   border-radius: 2px;
