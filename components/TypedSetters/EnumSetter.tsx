@@ -80,7 +80,7 @@ export default function EnumSetter({
       ) : (
         !loading && !error && <p className="ts-note">Aucune option disponible</p>
       )}
-      {picked && <OptionDetail option={picked} />}
+      {picked && restrictions.display !== "slides" && <OptionDetail option={picked} />}
       {loading && <p className="ts-note">chargement…</p>}
       {error && (
         <p className="ts-note ts-note--error" role="alert">

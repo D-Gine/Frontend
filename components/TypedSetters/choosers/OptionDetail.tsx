@@ -1,15 +1,16 @@
 import { Glyph, artFor, glyphCredit } from "./icons";
 import { parseDescription } from "./description";
 import type { Option } from "./types";
+import type { ReactNode } from "react";
 
 // The full sheet of the selected choice: illustration (or emblem), summary,
 // quick facts and longer sections. Nothing is rendered when there is nothing
 // more to say than what the tile already shows.
-export default function OptionDetail({ option }: { option: Option }) {
+export default function OptionDetail({ option, footer }: { option: Option; footer?: ReactNode }) {
   const { summary, facts, sections } = parseDescription(option.description);
   const art = artFor(option.label);
   const credit = art ? undefined : glyphCredit(option.icon);
-  if (facts.length === 0 && sections.length === 0 && !credit && !art) return null;
+  if (!footer && facts.length === 0 && sections.length === 0 && !credit && !art) return null;
 
   return (
     <article
@@ -49,6 +50,7 @@ export default function OptionDetail({ option }: { option: Option }) {
         ))}
 
         {credit && <p className="ts-detail-credit">{credit}</p>}
+        {footer}
       </div>
     </article>
   );
