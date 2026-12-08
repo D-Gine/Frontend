@@ -284,7 +284,7 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
   pointer-events: none;
 }
 /* one block out of two is mirrored, so that they do not look alike */
-.sheet-block--locked:nth-child(2n) .sheet-bonds { transform: scaleX(-1); }
+.sheet-block:nth-child(2n) .sheet-bonds { transform: scaleX(-1); }
 
 .sheet-vine {
   position: absolute;
@@ -1206,3 +1206,50 @@ html[data-contrast="high"] .hero {
   transition: border-color .15s, background .15s;
 }
 .sheet-forge-todo button:hover { border-color: var(--sheet-red); background: #fff; }
+
+/* a completed step carries a small seal */
+.sheet-seal {
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--sheet-gold);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fffaf0, #eadfc2);
+  box-shadow: 0 1px 2px rgba(60, 40, 20, .3);
+  pointer-events: none;
+}
+.sheet-seal svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: var(--sheet-gold);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* a block that has just unlocked: the vines let go and fall, the block lights up */
+.sheet-bonds--falling {
+  z-index: 4;
+  animation: sheet-vines-fall 1.1s cubic-bezier(.55, 0, .85, .4) forwards;
+}
+.sheet-block--releasing { animation: sheet-unlock-glow 1.3s ease-out; }
+@keyframes sheet-vines-fall {
+  0% { translate: 0 0; opacity: 1; filter: none; }
+  25% { translate: 0 -2%; opacity: 1; }
+  100% { translate: 0 32%; opacity: 0; filter: saturate(.4); }
+}
+@keyframes sheet-unlock-glow {
+  0% { box-shadow: inset 0 0 0 4px var(--sheet-paper), inset 0 0 0 5px var(--sheet-line), 0 0 0 0 rgba(156, 123, 69, .7); }
+  40% { box-shadow: inset 0 0 0 4px var(--sheet-paper), inset 0 0 0 5px var(--sheet-line), 0 0 22px 6px rgba(156, 123, 69, .55); }
+  100% { box-shadow: inset 0 0 0 4px var(--sheet-paper), inset 0 0 0 5px var(--sheet-line), 0 2px 6px rgba(60, 40, 20, .2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-bonds--falling, .sheet-block--releasing { animation: none; }
+  .sheet-bonds--falling { display: none; }
+}
