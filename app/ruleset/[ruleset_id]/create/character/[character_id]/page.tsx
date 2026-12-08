@@ -510,6 +510,7 @@ function BlockCard({
         display && "sheet-block--display",
         errors.length > 0 && "sheet-block--error",
       )}
+      title={unlocked && block.description ? block.description : undefined}
     >
       <div className="sheet-block-head">
         <Logo src={block.logo} />
