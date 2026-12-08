@@ -1161,51 +1161,6 @@ html[data-contrast="high"] .hero {
   gap: 10px;
   margin-top: 2rem;
 }
-.sheet-forge-bar {
-  width: min(420px, 90%);
-  height: 8px;
-  overflow: hidden;
-  border: 1px solid var(--sheet-line);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--sheet-paper) 70%, transparent);
-}
-.sheet-forge-bar > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--sheet-gold), var(--sheet-red));
-  transition: width .4s ease;
-}
-.sheet-forge-count {
-  margin: 0;
-  font-family: var(--font-heading);
-  font-size: .72rem;
-  font-weight: 700;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  color: var(--sheet-caption);
-}
-.sheet-forge-todo {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.sheet-forge-todo button {
-  padding: 4px 12px;
-  border: 1px solid var(--sheet-line);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--sheet-paper) 80%, white);
-  font-size: .95rem;
-  font-weight: 600;
-  color: var(--ink);
-  cursor: pointer;
-  transition: border-color .15s, background .15s;
-}
-.sheet-forge-todo button:hover { border-color: var(--sheet-red); background: #fff; }
 
 /* a completed step carries a small seal */
 .sheet-seal {
