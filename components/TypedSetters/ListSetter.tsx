@@ -47,11 +47,13 @@ export default function ListSetter({
   const items = Array.from({ length: count }, (_, i) => current[i]);
 
   const dependentCount = dependency?.count;
+  const dependentMax = dependency?.max;
   useEffect(() => {
-    if (dependentCount !== undefined && current.length > dependentCount) {
-      setter({ ...component, [name]: current.slice(0, dependentCount) });
+    const limit = dependentCount ?? dependentMax;
+    if (limit !== undefined && current.length > limit) {
+      setter({ ...component, [name]: current.slice(0, limit) });
     }
-  }, [dependentCount, current.length]);
+  }, [dependentCount, dependentMax, current.length]);
 
   if (fixed === 0) {
     return <p className="ts-note">Rien à choisir ici.</p>;
@@ -93,12 +95,29 @@ export default function ListSetter({
       ...taken,
       ...(restrictions.unique ? items.flatMap((v, i) => (i === index ? [] : asValues(v))) : []),
     ];
+    // dictionary entries that must differ on a field (e.g. two lines cannot
+    // pick the same class): the field of the others is excluded from this one
+    const uniqueBy: string | undefined =
+      typeof restrictions.unique_by === "string" ? restrictions.unique_by : undefined;
+    const takenByOthers = uniqueBy
+      ? items.flatMap((v, i) =>
+          i === index ? [] : asValues((v as Record<string, unknown> | undefined)?.[uniqueBy]),
+        )
+      : [];
+    const fieldOverrides = itemInterface.restrictions?.fields as Record<string, object> | undefined;
     const slotInterface: typeof itemInterface = {
       ...itemInterface,
       restrictions: {
         ...itemInterface.restrictions,
         ...(dependency?.from && { only: dependency.from }),
         ...(exclude.length > 0 && { exclude }),
+        ...(uniqueBy &&
+          takenByOthers.length > 0 && {
+            fields: {
+              ...fieldOverrides,
+              [uniqueBy]: { ...fieldOverrides?.[uniqueBy], exclude: takenByOthers },
+            },
+          }),
       },
     };
     return (
