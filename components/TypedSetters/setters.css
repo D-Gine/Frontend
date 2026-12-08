@@ -355,11 +355,11 @@
 .ts-slide-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .ts-slide-foot {
   position: absolute;
-  top: 14px;
+  top: 12px;
   right: 18px;
   z-index: 1;
 }
-.ts-slide .ts-detail-head { padding-right: 8.5rem; }
+.ts-slide .ts-detail-title { padding-right: 7.5rem; }
 .ts-slide--chosen {
   border: 2px solid var(--ts-accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ts-accent) 18%, transparent);
@@ -443,3 +443,21 @@
 .sheet-modal:has(.ts-slides) .sheet-field-body { padding-block: 6px; }
 .sheet-modal:has(.ts-slides) .sheet-field { margin-bottom: 6px; }
 .ts-slide .ts-detail-section p { font-size: .9rem; line-height: 1.35; }
+/* every illustration gets the same frame: the class cards are cropped to the same
+   proportions, the race groups stay whole inside theirs */
+.ts-slide .ts-detail--art { grid-template-columns: minmax(9rem, 13.5rem) minmax(0, 1fr); }
+.ts-slide .ts-detail--art .ts-detail-art {
+  width: 100%;
+  max-height: none;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+.ts-slide .ts-detail--art .ts-detail-art[src*="/races/"] { aspect-ratio: 5 / 6; object-fit: contain; object-position: 50% 50%; }
+/* the classes have room: larger text */
+.ts-slide:not(:has(.ts-detail-section)) .ts-detail-fact dd { font-size: 1rem; line-height: 1.27; }
+.ts-slide:not(:has(.ts-detail-section)) .ts-detail-fact dt { font-size: .8rem; }
+.ts-slide:not(:has(.ts-detail-section)) .ts-detail-summary { font-size: 1.12rem; }
+.ts-slide:not(:has(.ts-detail-section)) .ts-detail-facts { gap: 10px 20px; }
+.ts-detail-fact--wide { grid-column: 1 / -1; }
+.ts-slide-foot .ts-slide-choose { padding: 6px 18px; font-size: .72rem; }
