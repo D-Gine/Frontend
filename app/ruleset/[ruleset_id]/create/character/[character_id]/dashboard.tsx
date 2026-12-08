@@ -79,10 +79,19 @@ export type Theme = {
   };
 };
 
+// A named zone of the sheet: its blocks sit on a grid of 24 columns (w = columns
+// taken, rows = grid rows taken) and each card is as tall as its content.
+export type SheetSection = {
+  id: string;
+  name: string;
+  blocks: { id: string; w?: number; rows?: number }[];
+};
+
 export type Dashboard = {
   grafloria: Grafloria;
   blocks: Block[];
   theme?: Theme;
+  sections?: SheetSection[];
 };
 
 export async function fetchDashboard(id: string): Promise<Dashboard> {
@@ -95,6 +104,7 @@ export async function fetchDashboard(id: string): Promise<Dashboard> {
     grafloria: body.grafloria ?? {},
     blocks: body.blocks ?? [],
     theme: body.theme ?? {},
+    sections: Array.isArray(body.sections) ? body.sections : undefined,
   };
 }
 
@@ -202,11 +212,63 @@ function DashboardBoard({
   );
 }
 
+function SectionBoard({
+  sections,
+  blocks,
+  render,
+}: {
+  sections: SheetSection[];
+  blocks: Block[];
+  render: (block: Block) => React.ReactNode;
+}) {
+  const byId = new Map(blocks.map((b) => [b.id, b]));
+  const placed = new Set(sections.flatMap((s) => s.blocks.map((b) => b.id)));
+  // a block that no section lists is not lost: it goes in a last zone
+  const rest = blocks.filter((b) => !placed.has(b.id));
+  const all: SheetSection[] = rest.length
+    ? [...sections, { id: "others", name: "Others", blocks: rest.map((b) => ({ id: b.id, w: 8 })) }]
+    : sections;
+
+  return (
+    <div className="sheet-sections">
+      {all.map((section) => {
+        const cells = section.blocks.flatMap((ref) => {
+          const block = byId.get(ref.id);
+          return block ? [{ block, w: ref.w ?? 8, rows: ref.rows ?? 1 }] : [];
+        });
+        if (cells.length === 0) return null;
+        return (
+          <section key={section.id} className="sheet-section" aria-labelledby={`sheet-section-${section.id}`}>
+            <h2 id={`sheet-section-${section.id}`} className="sheet-section-title">
+              <span>{section.name}</span>
+            </h2>
+            <div className="sheet-section-grid">
+              {cells.map(({ block, w, rows }) => (
+                <div
+                  key={block.id}
+                  className="sheet-cell"
+                  style={{ "--w": w, "--rows": rows } as React.CSSProperties}
+                >
+                  {render(block)}
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 export function renderDashboard(
   grafloria: Grafloria,
   blocks: Block[],
   render: (block: Block) => React.ReactNode,
+  sections?: SheetSection[],
 ): React.ReactNode {
+  if (sections && sections.length > 0) {
+    return <SectionBoard sections={sections} blocks={blocks} render={render} />;
+  }
   return (
     <DashboardBoard grafloria={grafloria} blocks={blocks} render={render} />
   );
