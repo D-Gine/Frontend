@@ -1,36 +1,65 @@
 "use client";
 
+import { useEffect } from "react";
 import { useParams } from "next/navigation";
 import { getListLayout } from "./lists";
-import { toInterface } from "./to_interface";
 import { TypedSetter } from "./typed_setter.type";
 import { useTypes } from "./type_cache";
 import { TypeComponents } from "./utils";
 import { withOverrides } from "./overrides";
 import { useRulesetId } from "./ruleset_id";
+import { asValues, resolveDependency, takenElsewhere } from "./dependent_choices";
+import { useTypeValidation } from "./use_type_validation";
 import "./setters.css";
 
 const hasValue = (v: unknown) => v !== undefined && v !== null && v !== "";
 
-export default function ListSetter({ setter, component, type_interface }: TypedSetter) {
-  const { name, metadata } = type_interface;
-  const rulesetId = useRulesetId();
-  const itemTypeId: string | undefined =
-    typeof metadata.item_type === "string" ? metadata.item_type : undefined;
-  const fetchItem = !metadata.nested && !!itemTypeId;
-  const { types, loading, error } = useTypes(
-    metadata.nested || !itemTypeId ? undefined : rulesetId,
-    metadata.nested || !itemTypeId ? {} : { item: itemTypeId },
+export default function ListSetter({
+  setter,
+  component,
+  type_interface,
+  components,
+}: TypedSetter) {
+  const { base, restrictions = {}, item } = type_interface;
+  const name = type_interface.name ?? base;
+  const params = useParams<{ ruleset_id: string }>();
+  const validationError = useTypeValidation(
+    type_interface.type_id,
+    component[name],
+    components,
   );
 
-  const itemType = types.item;
-  const nested =
-    metadata.nested ??
-    (itemType ? toInterface(itemType, itemType.name ?? itemType.base, itemType.id) : undefined);
+  const itemTypeId: string | undefined =
+    typeof restrictions.type === "string" ? restrictions.type : undefined;
+  const { types, loading, error } = useTypes(
+    item || !itemTypeId ? undefined : params?.ruleset_id,
+    item || !itemTypeId ? {} : { item: itemTypeId },
+  );
+  const nested = item ?? types.item;
 
+  const dependency = resolveDependency(restrictions, components);
+  const taken = takenElsewhere(restrictions, components);
+
+  const fixed: number | undefined = dependency?.count ?? restrictions.max_length;
+  const minLength: number = restrictions.min_length ?? 1;
   const current: unknown[] = Array.isArray(component[name]) ? component[name] : [];
-  const count: number = metadata.size ?? Math.max(current.length, metadata.min_length ?? 1, 1);
+  const count: number = fixed ?? Math.max(current.length, minLength, 1);
   const items = Array.from({ length: count }, (_, i) => current[i]);
+
+  const dependentCount = dependency?.count;
+  useEffect(() => {
+    if (dependentCount !== undefined && current.length > dependentCount) {
+      setter({ ...component, [name]: current.slice(0, dependentCount) });
+    }
+  }, [dependentCount, current.length]);
+
+  if (fixed === 0) {
+    return <p className="ts-note">Rien à choisir ici.</p>;
+  }
+
+  if (dependency?.waiting) {
+    return <p className="ts-note">Choisis d'abord l'étape dont dépend cette liste.</p>;
+  }
 
   if (!nested) {
     return (
@@ -40,16 +69,17 @@ export default function ListSetter({ setter, component, type_interface }: TypedS
     );
   }
 
-  const Component = TypeComponents[nested.type];
+  const Component = TypeComponents[nested.base];
   if (!Component) {
-    return <p className="ts-note">Type non supporté : {String(nested.type)}</p>;
+    return <p className="ts-note">Type non supporté : {String(nested.base)}</p>;
   }
+  const itemName = nested.name ?? nested.base;
 
   const itemInterface = withOverrides(
-  metadata.item_display
-    ? { ...nested, metadata: { ...nested.metadata, display: metadata.item_display } }
-    : nested,
-  metadata,
+    restrictions.item_display
+      ? { ...nested, restrictions: { ...nested.restrictions, display: restrictions.item_display } }
+      : nested,
+    restrictions,
   );
 
   const updateAt = (index: number, value: unknown) => {
@@ -58,25 +88,42 @@ export default function ListSetter({ setter, component, type_interface }: TypedS
     setter({ ...component, [name]: next });
   };
 
-  const renderItem = (value: unknown, index: number) => (
+  const renderItem = (value: unknown, index: number) => {
+    const exclude = [
+      ...taken,
+      ...(restrictions.unique ? items.flatMap((v, i) => (i === index ? [] : asValues(v))) : []),
+    ];
+    const slotInterface: typeof itemInterface = {
+      ...itemInterface,
+      restrictions: {
+        ...itemInterface.restrictions,
+        ...(dependency?.from && { only: dependency.from }),
+        ...(exclude.length > 0 && { exclude }),
+      },
+    };
+    return (
     <Component
-      component={{ [nested.name]: value }}
-      setter={(data: Record<string, unknown>) => updateAt(index, data[nested.name])}
-      type_interface={itemInterface}
+      component={{ [itemName]: value }}
+      setter={(data: Record<string, unknown>) => updateAt(index, data[itemName])}
+      type_interface={slotInterface}
+      components={components}
+      skipValidation
     />
-  );
+    );
+  };
 
-  // Lists without a fixed size (no max_length) can grow and shrink.
-  const variable = metadata.size === undefined;
-  const minLength: number = metadata.min_length ?? 1;
+  const variable = fixed === undefined;
+  const canAdd = dependency?.max === undefined || items.length < dependency.max;
   const controls = variable ? (
     <div className="ts-list-actions" style={{ display: "flex", gap: "0.5rem", marginTop: "0.5rem" }}>
-      <button
-        type="button"
-        onClick={() => setter({ ...component, [name]: [...items, undefined] })}
-      >
-        + Ajouter
-      </button>
+      {canAdd && (
+        <button
+          type="button"
+          onClick={() => setter({ ...component, [name]: [...items, undefined] })}
+        >
+          + Ajouter
+        </button>
+      )}
       {items.length > minLength && (
         <button
           type="button"
@@ -88,16 +135,23 @@ export default function ListSetter({ setter, component, type_interface }: TypedS
     </div>
   ) : null;
 
+  const error_text = validationError && (
+    <p className="ts-note ts-note--error" role="alert">
+      {validationError}
+    </p>
+  );
+
   if (count === 1) {
     return (
       <>
         {renderItem(items[0], 0)}
         {controls}
+        {error_text}
       </>
     );
   }
 
-  const Layout = getListLayout(metadata.display);
+  const Layout = getListLayout(restrictions.display);
   return (
     <>
       <Layout
@@ -107,6 +161,7 @@ export default function ListSetter({ setter, component, type_interface }: TypedS
         renderItem={renderItem}
       />
       {controls}
+      {error_text}
     </>
   );
 }

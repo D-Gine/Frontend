@@ -4,7 +4,7 @@ import { API_URL } from "@/constants/api_url";
 const json = { "Content-Type": "application/json" };
 
 // Submits the node values of a character:
-//   PUT  /api/:ruleset_id/character/:id/submit    { node_values }
+//   PUT  /api/:ruleset_id/character/:id/submit    { name, description, node_values }
 // If the API refuses them (invalid values...), its status and its error are
 // relayed as they are, so the page can show why.
 // body: { name, description?, node_values } -> 201 { id }
