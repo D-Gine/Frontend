@@ -1492,10 +1492,13 @@ export default function CharacterCreation({
   const refreshDerived = (
     validatedPath: string[],
     free: Record<string, node["comp"]> = committed,
+    // the nodes to read the values from, when the state has not caught up yet
+    // (a generated character sets its nodes and previews in the same tick)
+    base: nodeList = nodes,
   ) => {
     validatedRef.current = validatedPath;
     const seq = ++previewSeq.current;
-    const sent = withCommitted(nodes, free);
+    const sent = withCommitted(base, free);
     previewDerived(
       ruleset_id,
       character_id,
@@ -1810,7 +1813,7 @@ export default function CharacterCreation({
       setCurrentPath(path);
       setCurrentNode(path[path.length - 1]);
       validatedRef.current = path;
-      refreshDerived(path, nextCommitted);
+      refreshDerived(path, nextCommitted, { ...nodes, ...nextNodes });
     } catch (e) {
       console.error(e);
       alert("Failed to generate character");
