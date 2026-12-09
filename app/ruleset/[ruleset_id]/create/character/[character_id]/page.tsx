@@ -25,6 +25,7 @@ import {
 } from "./dashboard";
 import { Sparkles, type LucideIcon } from "lucide-react";
 import { DEFAULT_ICONS, ICON_LIBRARY } from "@/components/TypedSetters/choosers/icons";
+import { BLOCK_FAMILY, BlockIcon, Emblems, emblemsOf } from "./block_style";
 import "./sheet.css";
 
 const IMAGE_SRC = /^(https?:|\/|data:)/;
@@ -258,6 +259,7 @@ function CardStats({
 }
 
 function CardValue({ t, value }: { t: TypeLike; value: unknown }) {
+  if (!hasValue(value) && isStatType(t)) return <CardStats t={t} value={value} />;
   if (!hasValue(value)) return <span className="sv-empty">—</span>;
   if (NUMBER_TYPES.has(t.base ?? "") || typeof value === "number") {
     return <span className="sv-number">{String(value)}</span>;
@@ -322,10 +324,26 @@ function CardNodeValue({ n }: { n: node }) {
   return isFilled(n) ? <span className="sv-text">{fmt(n.comp)}</span> : <span className="sv-empty">—</span>;
 }
 
+// The six abilities, even when no score is filled yet: their cards are shown empty.
+function isStatType(t: TypeLike) {
+  const iface = t.restrictions?.interface;
+  if (t.base !== "dictionary" || !iface || typeof iface !== "object") return false;
+  const keys = Object.keys(iface);
+  return keys.length >= 3 && keys.every((k) => !!statAbbr(k));
+}
+
 function isStatNode(n: node) {
   const t = nodeType(n);
-  return !!t && isStatValue(t.base, n.comp[valueKey(t)]);
+  return !!t && (isStatValue(t.base, n.comp[valueKey(t)]) || isStatType(t));
 }
+
+// a short text (a path, a school...) next to other rows: smaller than a headline number
+function isTextNode(n: node) {
+  const t = nodeType(n);
+  return !!t && !NUMBER_TYPES.has(t.base ?? "") && typeof n.comp[valueKey(t)] !== "number";
+}
+
+const isObjectValue = (v: unknown) => v !== null && typeof v === "object";
 
 function isCollection(n: node): boolean {
   const base = n.component_types?.[0]?.base;
@@ -462,6 +480,21 @@ function BlockCard({
   const zero = loaded.length === 0 && derivedRows.length === 0 && ZERO_BLOCK_IDS.includes(block.id);
   const unlocked = loaded.length > 0 || derivedRows.length > 0 || zero;
   const [contentRef, clipped] = useClipped<HTMLElement>();
+  // what the block shows, to pick the emblem of a class or a race
+  const articleRef = useRef<HTMLElement>(null);
+  const [shown, setShown] = useState("");
+  useEffect(() => {
+    const el = articleRef.current?.querySelector(".sheet-display, .sheet-rows");
+    if (!el) {
+      setShown("");
+      return;
+    }
+    const read = () => setShown(el.textContent?.trim() ?? "");
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(el, { subtree: true, childList: true, characterData: true });
+    return () => observer.disconnect();
+  }, [unlocked, loaded.length, derivedRows.length]);
 
   // When a block unlocks while the page is open, its vines fall away.
   const wasUnlocked = useRef(unlocked);
@@ -476,6 +509,7 @@ function BlockCard({
     wasUnlocked.current = unlocked;
   }, [unlocked]);
 
+  const emblems = unlocked ? emblemsOf(block.id, shown) : [];
   const filled = loaded.filter(({ node: n }) => isFilled(n)).length;
   const single =
     block.components.length === 1 && loaded.length + derivedRows.length === 1;
@@ -509,6 +543,7 @@ function BlockCard({
 
   return (
     <article
+      ref={articleRef}
       className={cx(
         "sheet-panel sheet-block",
         block.variant && `sheet-block--${block.variant}`,
@@ -517,11 +552,15 @@ function BlockCard({
         releasing && "sheet-block--releasing",
         active && "sheet-active",
         display && "sheet-block--display",
+        emblems.length > 0 && "sheet-block--emblem",
         errors.length > 0 && "sheet-block--error",
       )}
       title={unlocked && block.description ? block.description : undefined}
+      data-family={BLOCK_FAMILY[block.id]}
+      data-block={block.id}
     >
       <div className="sheet-block-head">
+        <BlockIcon blockId={block.id} text={shown} />
         <Logo src={block.logo} />
         <div className="sheet-block-text">
           <h3 className="sheet-block-title">{block.name}</h3>
@@ -555,6 +594,7 @@ function BlockCard({
 
       {unlocked ? (
         <>
+          {emblems.length > 0 && <Emblems icons={emblems} />}
           {zero ? (
             <div className="sheet-display">
               <span className="sv-number">0</span>
@@ -580,6 +620,8 @@ function BlockCard({
                     className={cx(
                       "sheet-row-val",
                       (single || isCollection(n)) && "sheet-row-val--wrap",
+                      isCollection(n) && "sheet-row-val--list",
+                      !single && !isCollection(n) && isTextNode(n) && "sheet-row-val--text",
                       !isFilled(n) && "sheet-row-val--empty",
                     )}
                   >
@@ -590,14 +632,20 @@ function BlockCard({
               {derivedRows.map((row) => (
                 <li key={row.id} className="sheet-row sheet-row--derived">
                   {!single && <span className="sheet-row-name">{row.name}</span>}
-                  <span className={cx("sheet-row-val", single && "sheet-row-val--wrap")}>
+                  <span
+                    className={cx(
+                      "sheet-row-val",
+                      (single || isObjectValue(row.value)) && "sheet-row-val--wrap",
+                      isObjectValue(row.value) && "sheet-row-val--list",
+                    )}
+                  >
                     <ValueText
                       type={row.type.base ?? "string"}
                       metadata={row.type.restrictions}
                       options={row.type.options}
                       item={row.type.item}
                       value={row.value}
-                      stacked={single}
+                      stacked={single || isObjectValue(row.value)}
                     />
                   </span>
                 </li>
@@ -721,6 +769,8 @@ function useTextOf<T extends HTMLElement>(dependency: unknown) {
   return { ref, text };
 }
 
+// The summary on the right (its call is commented out in the page for now).
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function CharacterPanel({
   blocks,
   nodes,
@@ -1843,14 +1893,11 @@ export default function CharacterCreation({
 
       <div className="sheet-content">
         <header className="sheet-header">
-          <div className="sheet-ornament" aria-hidden>
-            <span>◆</span>
-          </div>
           <h1 className="sheet-title">Character Sheet</h1>
-          <div className="mt-4 flex justify-center">
+          <div className="sheet-header-actions">
             <button
               type="button"
-              className="btn inline-flex items-center gap-2 rounded-sm border border-current/40 px-4 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn inline-flex items-center gap-2 rounded-sm border border-current/40 px-4 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-50"
               onClick={handleGenerateCharacter}
               disabled={generating || advancing}
             >
@@ -1880,6 +1927,7 @@ export default function CharacterCreation({
                   />
                 ))}
               </div>
+              {/* Summary on the right: switched off for now.
               <CharacterPanel
                 blocks={blocks}
                 nodes={nodes}
@@ -1891,6 +1939,7 @@ export default function CharacterCreation({
                   setOpenBlock(id);
                 }}
               />
+              */}
             </div>
           )}
 

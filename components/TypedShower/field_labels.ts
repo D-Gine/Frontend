@@ -1,6 +1,6 @@
 // The six abilities are stored under their short keys (str, dex...). They are
 // shown with their full name and in the order of the sheet; the other fields
-// of a dictionary are left as they are.
+// of a dictionary are only made readable (snake_case, capital).
 const ABILITY_ORDER = ["str", "dex", "con", "int", "wis", "cha"];
 
 const ABILITY_LABELS: Record<string, string> = {
@@ -13,7 +13,11 @@ const ABILITY_LABELS: Record<string, string> = {
 };
 
 export function fieldLabel(field: string): string {
-  return ABILITY_LABELS[field.toLowerCase()] ?? field;
+  const ability = ABILITY_LABELS[field.toLowerCase()];
+  if (ability) return ability;
+  // "animal_handling" -> "Animal handling"
+  const text = field.replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 // Only a dictionary made of the six abilities is reordered.

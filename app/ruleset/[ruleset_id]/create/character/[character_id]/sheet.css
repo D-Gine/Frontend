@@ -75,15 +75,32 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
 
 .sheet-content { position: relative; z-index: 1; }
 
-.sheet-header { padding: 2.25rem 1.5rem 1rem; text-align: center; }
+.sheet-header {
+  position: relative;
+  max-width: 1640px;
+  margin: 0 auto;
+  padding: .6rem 1rem .1rem;
+  text-align: center;
+}
+/* the generate button sits at the top right, on the line of the title */
+.sheet-header-actions { display: flex; justify-content: center; margin-top: .4rem; }
+@media (min-width: 900px) {
+  .sheet-header-actions {
+    position: absolute;
+    top: 50%;
+    right: 1rem;
+    margin: 0;
+    transform: translateY(-50%);
+  }
+}
 
 .sheet-ornament {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 1rem;
-  margin-bottom: .5rem;
-  font-size: 14px;
+  margin-bottom: .15rem;
+  font-size: 12px;
   color: var(--sheet-gold);
 }
 .sheet-ornament::before,
@@ -93,7 +110,7 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
 
 .sheet-title {
   font-family: var(--font-heading);
-  font-size: clamp(1.9rem, 4.5vw, 3rem);
+  font-size: clamp(1.25rem, 2.4vw, 1.75rem);
   font-weight: 700;
   letter-spacing: .14em;
   text-transform: uppercase;
@@ -110,7 +127,7 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
   font-weight: 600;
 }
 
-.sheet-main { max-width: 1640px; margin: 0 auto; padding: 1rem 1rem 4rem; }
+.sheet-main { max-width: 1640px; margin: 0 auto; padding: .5rem 1rem 3rem; }
 .sheet-empty { padding: 5rem 0; text-align: center; font-style: italic; font-weight: 700; color: var(--muted); }
 
 .gf-board {
@@ -697,7 +714,7 @@ html[data-contrast="high"] .hero {
 }
 
 @media (min-width: 1280px) {
-  .sheet-workspace { grid-template-columns: minmax(0, 1fr) 21rem; }
+  .sheet-workspace:has(> .hero) { grid-template-columns: minmax(0, 1fr) 21rem; }
   .hero {
     position: sticky;
     top: calc(var(--nav-h, 4.5rem) + 1rem);
@@ -1228,4 +1245,307 @@ html[data-contrast="high"] .hero {
 @media (prefers-reduced-motion: reduce) {
   .sheet-bonds--falling .sheet-vine, .sheet-block--releasing { animation: none; }
   .sheet-bonds--falling { display: none; }
+}
+
+/* ---- The shape of a block follows what it holds (data-family, see block_style.tsx) ----
+   One line colour, the paper and the ink: only the shapes change. The shapes apply to
+   unlocked blocks; a locked one keeps its vines until it opens. */
+
+/* icon of the block, beside its title */
+.sheet-block-icon,
+.sheet-block-glyph { flex: none; color: var(--sheet-gold); }
+.sheet-block-icon { display: inline-grid; place-items: center; }
+.sheet-block-glyph {
+  display: block;
+  width: 20px;
+  height: 20px;
+  background-color: var(--sheet-red);
+  -webkit-mask: var(--glyph) center / contain no-repeat;
+  mask: var(--glyph) center / contain no-repeat;
+}
+.sheet-block--locked .sheet-block-icon,
+.sheet-block--locked .sheet-block-glyph { display: none; }
+@container (max-width: 7rem) {
+  .sheet-block-icon,
+  .sheet-block-glyph { display: none; }
+}
+
+/* a shape that is not the rectangle draws its own outline: gold shape under, paper over it */
+.sheet-block[data-family="shield"].sheet-unlock,
+.sheet-block[data-family="vital"].sheet-unlock {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.sheet-block[data-family="shield"].sheet-unlock::before,
+.sheet-block[data-family="shield"].sheet-unlock::after,
+.sheet-block[data-family="vital"].sheet-unlock::before,
+.sheet-block[data-family="vital"].sheet-unlock::after {
+  inset: 0;
+  z-index: 0;
+  width: auto;
+  height: auto;
+  transform: none;
+  pointer-events: none;
+}
+.sheet-block[data-family="shield"].sheet-unlock::before,
+.sheet-block[data-family="vital"].sheet-unlock::before { background: var(--sheet-gold); }
+.sheet-block[data-family="shield"].sheet-unlock::after,
+.sheet-block[data-family="vital"].sheet-unlock::after { background: var(--sheet-paper); }
+.sheet-block[data-family="shield"].sheet-unlock > *,
+.sheet-block[data-family="vital"].sheet-unlock > * { position: relative; z-index: 1; }
+/* the open button stays above the content (which is raised above the outline) */
+.sheet-block[data-family="shield"].sheet-unlock > .sheet-block-open,
+.sheet-block[data-family="vital"].sheet-unlock > .sheet-block-open { position: absolute; z-index: 3; }
+.sheet-block[data-family="shield"].sheet-unlock > .sheet-seal,
+.sheet-block[data-family="vital"].sheet-unlock > .sheet-seal { position: absolute; }
+
+/* field: a line to fill in, the name under it, like the header of the paper sheet */
+.sheet-block[data-family="field"].sheet-unlock {
+  border-radius: 1px;
+  box-shadow: 0 1px 3px rgba(60, 40, 20, .16);
+}
+.sheet-block[data-family="field"].sheet-unlock::before,
+.sheet-block[data-family="field"].sheet-unlock::after { display: none; }
+.sheet-block[data-family="field"].sheet-unlock .sheet-block-head {
+  margin-top: 4px;
+  padding-top: 5px;
+  border-top: 1px solid var(--sheet-line);
+}
+.sheet-block[data-family="field"].sheet-unlock .sheet-block-title { color: var(--sheet-caption); }
+.sheet-block[data-family="field"].sheet-unlock .sheet-block-icon { color: var(--sheet-gold); }
+
+/* shield: armor class */
+.sheet-block[data-family="shield"].sheet-unlock { padding: 10px 14% 22%; }
+.sheet-block[data-family="shield"].sheet-unlock::before {
+  clip-path: polygon(0 0, 100% 0, 100% 56%, 92% 70%, 78% 85%, 50% 100%, 22% 85%, 8% 70%, 0 56%);
+}
+.sheet-block[data-family="shield"].sheet-unlock::after {
+  inset: 2px;
+  clip-path: polygon(0 0, 100% 0, 100% 56%, 92% 70%, 78% 85%, 50% 100%, 22% 85%, 8% 70%, 0 56%);
+}
+.sheet-block[data-family="shield"].sheet-unlock .sheet-block-head { justify-content: center; }
+.sheet-block[data-family="shield"].sheet-unlock .sheet-block-icon { display: none; }
+
+/* medal: a rounded square with a ring, for the quick numbers */
+.sheet-block[data-family="medal"].sheet-unlock {
+  border-radius: 30%;
+  box-shadow:
+    inset 0 0 0 4px var(--sheet-paper),
+    inset 0 0 0 5px var(--sheet-line),
+    0 2px 6px rgba(60, 40, 20, .2);
+}
+.sheet-block[data-family="medal"].sheet-unlock::before,
+.sheet-block[data-family="medal"].sheet-unlock::after { display: none; }
+.sheet-block[data-family="medal"].sheet-unlock .sheet-block-head { justify-content: center; }
+
+/* ribbon: a round seal for the number, the name beside it */
+.sheet-block[data-family="ribbon"].sheet-unlock { flex-direction: row; align-items: center; gap: 12px; }
+.sheet-block[data-family="ribbon"].sheet-unlock .sheet-display {
+  flex: none;
+  align-self: center;
+  width: min(2.9rem, 100%);
+  height: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1.5px solid var(--sheet-gold);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--sheet-paper) 55%, white);
+  box-shadow: inset 0 0 0 2px var(--sheet-paper), inset 0 0 0 3px var(--sheet-line);
+}
+.sheet-block[data-family="ribbon"].sheet-unlock .sv-number { font-size: 1.25rem; }
+.sheet-block[data-family="ribbon"].sheet-unlock .sheet-block-head {
+  flex: 1 1 0;
+  padding: 0 0 0 12px;
+  border-left: 1px solid var(--sheet-line);
+}
+.sheet-block[data-family="ribbon"].sheet-unlock .sheet-block-title { -webkit-line-clamp: 2; }
+
+/* checks: a line per skill, with the dot of the paper sheet */
+.sheet-block[data-family="checks"].sheet-unlock .sheet-rows { gap: 2px; }
+.sheet-block[data-family="checks"].sheet-unlock .sheet-row-val { border-bottom: 0; }
+.sheet-block[data-family="checks"].sheet-unlock .sv-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--sheet-line) 55%, transparent);
+  font-size: .98rem;
+  font-style: normal;
+  font-weight: 600;
+}
+.sheet-block[data-family="checks"].sheet-unlock .sv-line::before {
+  content: "";
+  flex: none;
+  width: .7rem;
+  height: .7rem;
+  border: 1.5px solid var(--sheet-gold);
+  border-radius: 50%;
+  background: var(--sheet-gold);
+}
+
+/* vital: a cut corner frame for hit points and dice */
+.sheet-block[data-family="vital"].sheet-unlock { padding: 10px 16px; }
+.sheet-block[data-family="vital"].sheet-unlock::before {
+  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px);
+}
+.sheet-block[data-family="vital"].sheet-unlock::after {
+  inset: 2px;
+  clip-path: polygon(13px 0, calc(100% - 13px) 0, 100% 13px, 100% calc(100% - 13px), calc(100% - 13px) 100%, 13px 100%, 0 calc(100% - 13px), 0 13px);
+}
+.sheet-block[data-family="vital"].sheet-unlock .sheet-block-head { justify-content: center; }
+.sheet-block[data-family="vital"].sheet-unlock .sheet-block-icon { color: var(--sheet-red); }
+
+/* ruled: the lined paper of the personality texts */
+.sheet-block[data-family="ruled"].sheet-unlock {
+  background-color: var(--sheet-paper);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(1.6rem - 1px),
+    color-mix(in srgb, var(--sheet-line) 55%, transparent) calc(1.6rem - 1px),
+    color-mix(in srgb, var(--sheet-line) 55%, transparent) 1.6rem
+  );
+  background-position: 0 6px;
+  border-radius: 2px 2px 14px 2px;
+}
+.sheet-block[data-family="ruled"].sheet-unlock .sheet-block-head { background: var(--sheet-paper); }
+
+/* ledger: a list, its name on top like the header of a ledger */
+.sheet-block[data-family="ledger"].sheet-unlock .sheet-block-head {
+  order: 0;
+  padding: 0 0 5px;
+  border-bottom: 2px double var(--sheet-line);
+}
+.sheet-block[data-family="ledger"].sheet-unlock .sheet-block-title { color: var(--sheet-red); }
+.sheet-block[data-family="ledger"].sheet-unlock .sheet-rows,
+.sheet-block[data-family="ledger"].sheet-unlock .sheet-display { padding-top: 6px; }
+.sheet-block[data-family="ledger"].sheet-unlock .sv-line::before,
+.sheet-block[data-family="ledger"].sheet-unlock .sv-list li::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 7px;
+  vertical-align: middle;
+  background: var(--sheet-gold);
+  transform: rotate(45deg);
+}
+
+/* ability scores: no panel behind the six cards */
+.sheet-block[data-family="stats"].sheet-unlock {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.sheet-block[data-family="stats"].sheet-unlock::before,
+.sheet-block[data-family="stats"].sheet-unlock::after { display: none; }
+.sheet-block[data-family="stats"].sheet-unlock:hover { box-shadow: none; }
+
+/* class and race: the illustration of the choice, cropped to the block; its name is the title of the block */
+.sheet-emblems {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 0;
+  margin: 0 0 4px;
+  overflow: hidden;
+  order: 1;
+  border-radius: 1px;
+}
+.sheet-art {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 10%;
+}
+/* a race is a group scene: the strip shows the faces and fades on the sides */
+.sheet-block[data-block="race"] .sheet-art {
+  object-position: 50% 48%;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+}
+/* the text stays for screen readers and for the sheet, not on the picture */
+.sheet-block--emblem .sheet-display,
+.sheet-block--emblem .sheet-rows {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---- Groups: blocks that go together share one panel ---- */
+.sheet-group {
+  display: grid;
+  gap: 6px 14px;
+  height: 100%;
+  padding: 8px 12px;
+}
+.sheet-group-cell { min-width: 0; min-height: 0; }
+.sheet-group-cell > .sheet-block { height: 100%; }
+/* inside a group a block has no panel of its own */
+.sheet-group .sheet-block.sheet-panel {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.sheet-group .sheet-block.sheet-panel::before,
+.sheet-group .sheet-block.sheet-panel::after { display: none; }
+.sheet-group .sheet-block[data-family].sheet-unlock { padding: 4px 6px; }
+.sheet-group .sheet-block.sheet-unlock:hover { transform: none; box-shadow: none; background: color-mix(in srgb, var(--sheet-gold) 8%, transparent); }
+
+.sheet-group[data-group="identity"] {
+  /* Class and Race: taller portraits on the left; the other fields in 3 x 2 */
+  grid-template-columns: 9.5rem 9.5rem minmax(0, 1.6fr) minmax(0, 1.6fr) minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    "class race background player level"
+    "class race alignment xp xp";
+}
+.sheet-group[data-group="vitals"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: 1.25fr 1fr;
+  grid-template-areas:
+    "hp temp_hp"
+    "hit_dice death_saves";
+}
+.sheet-group[data-group="personality"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  grid-template-areas: "traits" "ideals" "bonds" "flaws";
+  gap: 4px;
+}
+
+/* A collection in a block (skills, features, paths...): small readable lines,
+   in columns when there are many, instead of a long italic sentence. */
+.sheet-row-val--list {
+  column-width: 9.5rem;
+  column-gap: 1.1rem;
+  font-size: .92rem;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 1.3;
+  border-bottom: 1px solid var(--sheet-line);
+}
+.sheet-row-val--list .block,
+.sheet-row-val--list .sv-line {
+  break-inside: avoid;
+  padding: 1px 0;
+  font-size: .92rem;
+  font-style: normal;
+  font-weight: 500;
+}
+
+.sheet-row-val--text {
+  min-height: 1.5rem;
+  font-size: 1.1rem;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.25;
 }

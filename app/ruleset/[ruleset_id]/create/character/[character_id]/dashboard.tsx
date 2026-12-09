@@ -8,6 +8,7 @@ import React, {
 } from "react";
 import dynamic from "next/dynamic";
 import type { WidgetProps } from "@grafloria/react";
+import { compactSheet, type SheetBlock } from "./sheet_layout";
 
 export type GrafloriaItem = {
   x?: number;
@@ -107,10 +108,27 @@ const BlockRenderContext = createContext<(block: Block) => React.ReactNode>(
   () => null,
 );
 
-function BlockWidget({ data }: WidgetProps<Block>) {
+function BlockWidget({ data }: WidgetProps<SheetBlock>) {
   const render = useContext(BlockRenderContext);
+  // a group: its blocks share one panel
+  if (data.members) {
+    return (
+      <div className="gf-widget">
+        <div className="sheet-panel sheet-group" data-group={data.id}>
+          {data.members.map((m) => (
+            <div key={m.id} className="sheet-group-cell" style={{ gridArea: m.id }}>
+              {render(m)}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
   return <div className="gf-widget">{render(data)}</div>;
 }
+
+/** Rows of the grid are this much of their configured height: less scrolling. */
+const ROW_SCALE = 0.8;
 
 const WIDGET_TYPES = { block: BlockWidget as never };
 
@@ -143,16 +161,17 @@ function DashboardBoard({
     () => toWidgets(grafloria, blocks),
     [grafloria, blocks],
   );
-  const options = useMemo(
-    () => ({
+  const options = useMemo(() => {
+    const merged = {
       columns: grafloria.columns ?? 12,
       gap: 16,
       sizing: "grow",
       rowHeight: 130,
       ...grafloria.options,
-    }),
-    [grafloria],
-  );
+    };
+    // the sheet is drawn a little tighter than the rows of the ruleset's config
+    return { ...merged, rowHeight: Math.round(Number(merged.rowHeight) * ROW_SCALE) };
+  }, [grafloria]);
 
   const boardHeight = useMemo(() => {
     const { rowHeight, gap, sizing } = options as {
@@ -207,8 +226,24 @@ export function renderDashboard(
   blocks: Block[],
   render: (block: Block) => React.ReactNode,
 ): React.ReactNode {
+  return <CompactBoard grafloria={grafloria} blocks={blocks} render={render} />;
+}
+
+function CompactBoard(props: {
+  grafloria: Grafloria;
+  blocks: Block[];
+  render: (block: Block) => React.ReactNode;
+}) {
+  const compact = useMemo(
+    () => compactSheet(props.grafloria, props.blocks),
+    [props.grafloria, props.blocks],
+  );
   return (
-    <DashboardBoard grafloria={grafloria} blocks={blocks} render={render} />
+    <DashboardBoard
+      grafloria={compact?.grafloria ?? props.grafloria}
+      blocks={compact?.blocks ?? props.blocks}
+      render={props.render}
+    />
   );
 }
 
