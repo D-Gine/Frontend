@@ -1511,7 +1511,7 @@ html[data-contrast="high"] .hero {
 /* Hero: the picture of the class on top, fading into the paper where the details begin. */
 .sheet-group[data-group="hero"] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: 4.6fr 1fr 1fr 1fr 1fr 2.8fr repeat(4, minmax(0, 1fr));
+  grid-template-rows: 4.4fr 1fr 1fr 1fr 1fr 3.6fr repeat(4, minmax(0, 1fr));
   grid-template-areas:
     "class class"
     "player level"
@@ -1689,3 +1689,278 @@ html[data-contrast="high"] .hero {
   font-size: 1rem;
 }
 .sheet-group[data-group="hero"] [data-block="race"] .sheet-row:not(:last-child) .sheet-row-val::after { content: " ·"; }
+
+/* Saving throws, skills: a signed modifier in a small pill, then the name, one line each */
+.sheet-row-val--kv {
+  min-height: 0;
+  padding: 0;
+  border-bottom: 0;
+  overflow: visible;
+  font-style: normal;
+  font-weight: 500;
+  white-space: normal;
+}
+.sheet-kv {
+  display: grid;
+  gap: 0 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* two columns only when the block is wide enough for the names */
+@container (min-width: 16rem) {
+  .sheet-block[data-block="skills"] .sheet-kv {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(var(--kv-rows), auto);
+    grid-auto-flow: column;
+  }
+}
+.sheet-kv-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 3px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--sheet-line) 55%, transparent);
+}
+.sheet-kv-val {
+  flex: none;
+  min-width: 2.2rem;
+  padding: 0 .4em;
+  border: 1px solid color-mix(in srgb, var(--sheet-line) 70%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sheet-paper) 55%, white);
+  font-family: var(--font-heading);
+  font-size: .85rem;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+  color: color-mix(in srgb, var(--ink) 55%, var(--sheet-paper));
+}
+/* mastered: proficient in gold, expertise in red */
+.sheet-kv-item.is-proficient .sheet-kv-val {
+  border-color: var(--sheet-gold);
+  background: color-mix(in srgb, var(--sheet-gold) 30%, var(--sheet-paper));
+  color: var(--ink);
+}
+.sheet-kv-item.is-proficient .sheet-kv-key { font-weight: 700; }
+.sheet-kv-item.is-expert .sheet-kv-val {
+  border-color: var(--sheet-red);
+  background: var(--sheet-red);
+  color: #fff;
+}
+.sheet-kv-item.is-expert .sheet-kv-key { color: var(--sheet-red); font-weight: 700; }
+.sheet-kv-item.is-expert .sheet-key-icon { color: var(--sheet-red); }
+.sheet-kv-item:not(.is-proficient):not(.is-expert) .sheet-kv-key { font-weight: 500; }
+/* the ability a skill depends on */
+.sheet-kv-stat {
+  flex: none;
+  margin-left: auto;
+  font-family: var(--font-heading);
+  font-size: .56rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: var(--sheet-caption);
+  opacity: .8;
+}
+.sheet-kv-key {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.sheet-block[data-block="skills"] .sheet-kv-key { font-size: .9rem; }
+/* skills: 18 lines in two columns, so everything is tighter */
+.sheet-block[data-block="skills"] .sheet-kv { gap: 0 10px; }
+.sheet-block[data-block="skills"] .sheet-kv-item { gap: 6px; padding: 2px 0; }
+.sheet-block[data-block="skills"] .sheet-kv-val { min-width: 1.75rem; padding: 0 .25em; font-size: .72rem; }
+.sheet-block[data-block="skills"] .sheet-kv-key { font-size: .8rem; }
+
+/* the small drawing of an ability or a skill */
+.sheet-key-icon { display: inline-flex; flex: none; color: var(--sheet-gold); }
+.sv-stat .sheet-key-icon { opacity: .85; }
+.sheet-kv-item .sheet-key-icon { margin-left: -2px; }
+.sheet-block[data-block="skills"] .sheet-kv-item .sheet-key-icon svg { width: 13px; height: 13px; }
+
+/* the list of modifiers needs no second label under it (the block already has its title) */
+.sheet-row--derived:has(.sheet-row-val--kv) .sheet-row-name { display: none; }
+
+/* skills: every name must fit in its half of the block */
+.sheet-block[data-block="skills"] .sheet-kv { gap: 0 8px; }
+.sheet-block[data-block="skills"] .sheet-kv-item { gap: 4px; }
+.sheet-block[data-block="skills"] .sheet-kv-val { min-width: 1.55rem; font-size: .68rem; }
+.sheet-block[data-block="skills"] .sheet-kv-key { font-size: .76rem; }
+.sheet-block[data-block="skills"] .sheet-kv-stat { font-size: .5rem; letter-spacing: .04em; }
+.sheet-block[data-block="skills"] .sheet-kv-item .sheet-key-icon svg { width: 12px; height: 12px; }
+.sheet-block[data-block="skills"].sheet-unlock { padding-inline: 9px; }
+/* the two long names (Animal handling, Sleight of hand) may take two short lines */
+.sheet-block[data-block="skills"] .sheet-kv-item.is-long .sheet-kv-key {
+  font-size: .68rem;
+  line-height: 1.05;
+  white-space: normal;
+  overflow: visible;
+}
+
+/* ---- Passive wisdom: the number in a round seal, the full name beside it ---- */
+.sheet-block[data-block="passive"].sheet-unlock { flex-direction: row; align-items: center; gap: 12px; }
+.sheet-block[data-block="passive"].sheet-unlock .sheet-rows,
+.sheet-block[data-block="passive"].sheet-unlock .sheet-display {
+  flex: none;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  width: 2.9rem;
+  height: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: visible;
+  border: 1.5px solid var(--sheet-gold);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--sheet-paper) 55%, white);
+  box-shadow: inset 0 0 0 2px var(--sheet-paper), inset 0 0 0 3px var(--sheet-line);
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.sheet-block[data-block="passive"].sheet-unlock .sheet-row { display: contents; }
+.sheet-block[data-block="passive"].sheet-unlock .sheet-row-name { display: none; }
+.sheet-block[data-block="passive"].sheet-unlock .sheet-row-val {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-family: var(--font-heading);
+  font-size: 1.3rem;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  color: var(--ink);
+}
+.sheet-block[data-block="passive"].sheet-unlock .sheet-block-title {
+  -webkit-line-clamp: 3;
+  font-size: .72rem;
+  letter-spacing: .08em;
+  line-height: 1.25;
+}
+
+/* ---- Equipment: a quantity badge and the name, from the top ---- */
+.sheet-block[data-block="equipment"].sheet-unlock .sheet-display {
+  place-items: start stretch;
+  text-align: left;
+}
+.sheet-block[data-block="equipment"] .sv-list {
+  justify-content: flex-start;
+  align-content: flex-start;
+  gap: 5px 6px;
+}
+.sheet-block[data-block="equipment"] .sv-list li {
+  font-size: .86rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.sv-qty {
+  margin-right: .4em;
+  font-family: var(--font-heading);
+  font-size: .72rem;
+  font-weight: 700;
+  color: var(--sheet-gold);
+}
+
+/* ---- Features and traits: a path or a feature, with where it comes from ---- */
+.sheet-block[data-block="features"] .sheet-row,
+.sheet-block[data-block="proficiencies"] .sheet-row { flex-direction: column; }
+.sheet-block[data-block="features"] .sheet-row-name,
+.sheet-block[data-block="proficiencies"] .sheet-row-name { margin: 0 0 2px; }
+.sheet-block[data-block="features"] .sheet-row-val--text {
+  font-size: 1rem;
+  font-weight: 700;
+}
+.sheet-row-val--feats {
+  min-height: 0;
+  padding: 0;
+  border-bottom: 0;
+  font-style: normal;
+  font-weight: 500;
+}
+.sheet-row--derived:has(.sheet-feats) .sheet-row-name { display: none; }
+.sheet-feats { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.sheet-feat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 .6em;
+  padding: 4px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--sheet-line) 55%, transparent);
+}
+.sheet-feat-name { font-size: .98rem; font-weight: 700; line-height: 1.2; color: var(--ink); }
+.sheet-feat-src {
+  margin-left: auto;
+  font-family: var(--font-heading);
+  font-size: .62rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--sheet-caption);
+}
+
+/* ---- Proficiencies and languages: small tags that wrap ---- */
+.sheet-block[data-block="proficiencies"] .sheet-row-val--wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 5px;
+  min-height: 0;
+  padding: 2px 0 6px;
+  border-bottom: 0;
+  font-style: normal;
+}
+.sheet-block[data-block="proficiencies"] .sheet-row-val--wrap .block,
+.sheet-block[data-block="proficiencies"] .sheet-row-val--wrap .sv-line {
+  display: inline-flex;
+  padding: 0 .7em;
+  border: 1px solid color-mix(in srgb, var(--sheet-line) 75%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sheet-paper) 55%, white);
+  font-size: .82rem;
+  font-weight: 600;
+  line-height: 1.55;
+}
+.sheet-block[data-block="proficiencies"] .sheet-row-val--wrap .sv-line::before { display: none; }
+.sheet-block[data-block="proficiencies"] .sheet-row + .sheet-row {
+  padding-top: 4px;
+  border-top: 1px dashed color-mix(in srgb, var(--sheet-line) 60%, transparent);
+}
+
+/* passive wisdom: the number is centred in the seal whatever the content around it */
+.sheet-block[data-block="passive"].sheet-unlock .sheet-row-val { display: block; flex: none; }
+
+/* proficiencies and languages: smaller tags, and the block scrolls when there are many */
+.sheet-block[data-block="proficiencies"] .sheet-rows {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  -webkit-mask-image: none;
+  mask-image: none;
+  padding-right: 4px;
+}
+.sheet-block[data-block="proficiencies"] .sheet-rows { gap: 4px; }
+.sheet-block[data-block="proficiencies"] .sheet-row-name { font-size: .62rem; }
+.sheet-block[data-block="proficiencies"] .sheet-row-val--wrap { gap: 3px 4px; padding: 1px 0 3px; }
+.sheet-block[data-block="proficiencies"] .sheet-row-val--wrap .block,
+.sheet-block[data-block="proficiencies"] .sheet-row-val--wrap .sv-line {
+  padding: 0 .55em;
+  font-size: .74rem;
+  line-height: 1.45;
+}
+.sheet-block[data-block="proficiencies"] .sheet-row + .sheet-row { padding-top: 3px; }
+
+/* skills listed before they have a value */
+.sheet-kv-item.is-none .sheet-kv-val { opacity: .55; }
+
+/* skills: the list is never cut; any spare height is shared above and below it */
+.sheet-block[data-block="skills"] .sheet-rows { align-content: center; }

@@ -1,4 +1,25 @@
 import {
+  Activity,
+  Angry,
+  Brain,
+  Church,
+  Crown,
+  Drama,
+  Dumbbell,
+  Ear,
+  EyeOff,
+  Hand,
+  Handshake,
+  Leaf,
+  MessageCircle,
+  Music,
+  PawPrint,
+  ScrollText,
+  Search,
+  Sparkles,
+  Stethoscope,
+  Tent,
+  Wind,
   Award,
   Backpack,
   Compass,
@@ -13,22 +34,18 @@ import {
   Lightbulb,
   Link,
   ListChecks,
-  ScrollText,
   Scale,
   Shield,
   ShieldCheck,
   Skull,
-  Sparkles,
   Star,
   Swords,
   TrendingUp,
   User,
   Users,
   Wand,
-  Wind,
   Zap,
   CloudLightning,
-  Dumbbell,
   type LucideIcon,
 } from "lucide-react";
 import { artFor } from "@/components/TypedSetters/choosers/icons";
@@ -152,4 +169,123 @@ export function classArtOf(text: string): string | undefined {
   return wordsOf(text)
     .map((w) => artFor(w))
     .find((src) => src?.includes("/classes/"));
+}
+
+// The six abilities and the eighteen skills each have a small drawing.
+const KEY_ICONS: Record<string, LucideIcon> = {
+  str: Dumbbell,
+  strength: Dumbbell,
+  dex: Wind,
+  dexterity: Wind,
+  con: HeartPulse,
+  constitution: HeartPulse,
+  int: Brain,
+  intelligence: Brain,
+  wis: Eye,
+  wisdom: Eye,
+  cha: Crown,
+  charisma: Crown,
+  acrobatics: Activity,
+  animal_handling: PawPrint,
+  arcana: Sparkles,
+  athletics: Dumbbell,
+  deception: Drama,
+  history: ScrollText,
+  insight: Eye,
+  intimidation: Angry,
+  investigation: Search,
+  medicine: Stethoscope,
+  nature: Leaf,
+  perception: Ear,
+  performance: Music,
+  persuasion: Handshake,
+  religion: Church,
+  sleight_of_hand: Hand,
+  stealth: EyeOff,
+  survival: Tent,
+};
+
+export function KeyIcon({ name, size = 14 }: { name: string; size?: number }) {
+  const Icon = KEY_ICONS[name.toLowerCase().replace(/[\s-]+/g, "_")];
+  if (!Icon) return null;
+  return (
+    <span className="sheet-key-icon" aria-hidden>
+      <Icon size={size} strokeWidth={1.7} />
+    </span>
+  );
+}
+
+// ---- Which ability a skill depends on, and how well the hero masters it ----
+
+const ABILITY_ALIASES: Record<string, string> = {
+  str: "str", strength: "str",
+  dex: "dex", dexterity: "dex",
+  con: "con", constitution: "con",
+  int: "int", intelligence: "int",
+  wis: "wis", wisdom: "wis",
+  cha: "cha", charisma: "cha",
+};
+
+/** "Strength" / "strength" / "str" -> "str" */
+export function abilityOf(key: string): string | undefined {
+  return ABILITY_ALIASES[key.toLowerCase()];
+}
+
+export const SKILL_ABILITY: Record<string, string> = {
+  acrobatics: "dex",
+  animal_handling: "wis",
+  arcana: "int",
+  athletics: "str",
+  deception: "cha",
+  history: "int",
+  insight: "wis",
+  intimidation: "cha",
+  investigation: "int",
+  medicine: "wis",
+  nature: "int",
+  perception: "wis",
+  performance: "cha",
+  persuasion: "cha",
+  religion: "int",
+  sleight_of_hand: "dex",
+  stealth: "dex",
+  survival: "wis",
+};
+
+export type Mastery = "none" | "proficient" | "expert";
+
+export type MasteryContext = { mods: Record<string, number>; bonus: number | undefined };
+
+/** The ability modifiers and the proficiency bonus, found among the computed values of the sheet. */
+export function masteryContext(
+  derived: Record<string, { name: string; value: unknown }>,
+): MasteryContext {
+  const mods: Record<string, number> = {};
+  let bonus: number | undefined;
+  for (const d of Object.values(derived)) {
+    if (typeof d.value === "number" && /proficien/i.test(d.name) && /bonus/i.test(d.name)) {
+      bonus = d.value;
+    } else if (/modif/i.test(d.name) && d.value && typeof d.value === "object" && !Array.isArray(d.value)) {
+      for (const [k, v] of Object.entries(d.value as Record<string, unknown>)) {
+        const a = abilityOf(k);
+        if (a && typeof v === "number") mods[a] = v;
+      }
+    }
+  }
+  return { mods, bonus };
+}
+
+/** modifier = ability modifier + bonus (proficient) or 2 x bonus (expertise). */
+export function masteryOf(
+  ability: string | undefined,
+  value: number,
+  ctx: MasteryContext,
+): Mastery {
+  if (!ability || ctx.bonus === undefined || ctx.bonus <= 0) return "none";
+  const mod = ctx.mods[ability];
+  if (mod === undefined) return "none";
+  const diff = value - mod;
+  if (diff === ctx.bonus) return "proficient";
+  if (diff === 2 * ctx.bonus) return "expert";
+  return "none";
 }

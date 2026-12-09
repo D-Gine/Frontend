@@ -26,7 +26,18 @@ import {
 } from "./dashboard";
 import { Sparkles, type LucideIcon } from "lucide-react";
 import { DEFAULT_ICONS, ICON_LIBRARY } from "@/components/TypedSetters/choosers/icons";
-import { BLOCK_FAMILY, BlockIcon, Emblems, classArtOf, emblemsOf } from "./block_style";
+import {
+  BLOCK_FAMILY,
+  BlockIcon,
+  Emblems,
+  KeyIcon,
+  SKILL_ABILITY,
+  abilityOf,
+  classArtOf,
+  emblemsOf,
+  masteryContext,
+  masteryOf,
+} from "./block_style";
 import "./sheet.css";
 
 const IMAGE_SRC = /^(https?:|\/|data:)/;
@@ -247,6 +258,7 @@ function CardStats({
         const mod = hasValue(score) ? modifierText(mods[key.toLowerCase()]) : null;
         return (
           <li key={key} className="sv-stat">
+            <KeyIcon name={key} size={15} />
             <span className="sv-stat-label">{fieldLabel(key)}</span>
             <span className={hasValue(score) ? "sv-stat-score" : "sv-stat-score sv-stat-score--empty"}>
               {hasValue(score) ? String(score) : "—"}
@@ -307,9 +319,35 @@ function CardList({ t, value }: { t: TypeLike; value: unknown }) {
   return (
     <ul className="sv-list">
       {items.map(({ key, value: item }) => (
-        <li key={key}>{nested ? <PlainValue t={nested} value={item} /> : fmt(item)}</li>
+        <li key={key}>{nested ? <CardListItem t={nested} value={item} /> : fmt(item)}</li>
       ))}
     </ul>
+  );
+}
+
+// An item with a quantity (equipment): the quantity in front, the rest as it is.
+function CardListItem({ t, value }: { t: TypeLike; value: unknown }) {
+  if (t.base !== "dictionary") return <PlainValue t={t} value={value} />;
+  return <QuantityItem t={t} value={value} />;
+}
+
+function QuantityItem({ t, value }: { t: TypeLike; value: unknown }) {
+  const fields = useDictionaryFields(t, value);
+  const qty =
+    fields.find((f) => typeof f.value === "number" && /qty|quant|count|amount|number/i.test(f.key)) ??
+    (fields.length > 1 && typeof fields[0].value === "number" ? fields[0] : undefined);
+  if (!qty) return <PlainValue t={t} value={value} />;
+  const rest = fields.filter((f) => f !== qty);
+  return (
+    <>
+      <span className="sv-qty">×{String(qty.value)}</span>
+      {rest.map((f, i) => (
+        <React.Fragment key={f.key}>
+          {i > 0 && ", "}
+          <FieldValue field={f} />
+        </React.Fragment>
+      ))}
+    </>
   );
 }
 
@@ -342,6 +380,96 @@ function isStatNode(n: node) {
 function isTextNode(n: node) {
   const t = nodeType(n);
   return !!t && !NUMBER_TYPES.has(t.base ?? "") && typeof n.comp[valueKey(t)] !== "number";
+}
+
+// blocks whose computed values are modifiers (saving throws, skills): one line each, signed
+const MODIFIER_BLOCKS = ["saves", "skills"];
+
+function numberEntries(value: unknown): [string, number][] | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const entries = Object.entries(value as Record<string, unknown>);
+  if (entries.length === 0 || !entries.every(([, v]) => typeof v === "number")) return null;
+  const sorted = sortFields(entries.map(([field]) => ({ field }))).map((f) => f.field);
+  const byKey = new Map(entries as [string, number][]);
+  return sorted.map((k) => [k, byKey.get(k)!]);
+}
+
+// all the skills, listed from the start (their values come once the base stats are known)
+const SKILL_PLACEHOLDER: [string, number | null][] = Object.keys(SKILL_ABILITY).map((k) => [k, null]);
+
+const ABILITY_TAG: Record<string, string> = {
+  str: "STR",
+  dex: "DEX",
+  con: "CON",
+  int: "INT",
+  wis: "WIS",
+  cha: "CHA",
+};
+
+function ModifierList({
+  entries,
+  blockId,
+  derived,
+}: {
+  entries: [string, number | null][];
+  blockId: string;
+  derived: Derived;
+}) {
+  const ctx = useMemo(() => masteryContext(derived), [derived]);
+  const isSkills = blockId === "skills";
+  // skills in alphabetical order, in columns; saving throws in the order of the abilities
+  const rows = isSkills
+    ? [...entries].sort((a, b) => fieldLabel(a[0]).localeCompare(fieldLabel(b[0])))
+    : entries;
+  return (
+    <ul className="sheet-kv" style={{ "--kv-rows": Math.ceil(rows.length / 2) } as React.CSSProperties}>
+      {rows.map(([key, v]) => {
+        const norm = key.toLowerCase().replace(/[\s-]+/g, "_");
+        const ability = isSkills ? SKILL_ABILITY[norm] : abilityOf(key);
+        const mastery = v === null ? "none" : masteryOf(ability, v, ctx);
+        return (
+          <li key={key} className={`sheet-kv-item is-${mastery}${fieldLabel(key).length > 12 ? " is-long" : ""}`}>
+            <span className="sheet-kv-val">{v === null ? "—" : v >= 0 ? `+${v}` : String(v)}</span>
+            <KeyIcon name={key} size={14} />
+            <span className="sheet-kv-key">{fieldLabel(key)}</span>
+            {isSkills && ability && <span className="sheet-kv-stat">{ABILITY_TAG[ability]}</span>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// "Rage — Barbarian 1": the name of a feature and where it comes from
+function featureEntries(value: unknown): [string, string][] | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const out: [string, string][] = [];
+  for (const item of value) {
+    if (typeof item === "string") {
+      const [name, ...rest] = item.split(" — ");
+      out.push([name, rest.join(" — ")]);
+    } else if (item && typeof item === "object") {
+      const parts = Object.values(item as Record<string, unknown>).filter(
+        (v): v is string | number => typeof v === "string" || typeof v === "number",
+      );
+      if (parts.length === 0) return null;
+      out.push([String(parts[0]), parts.slice(1).map(String).join(" ")]);
+    } else return null;
+  }
+  return out;
+}
+
+function FeatureList({ entries }: { entries: [string, string][] }) {
+  return (
+    <ul className="sheet-feats">
+      {entries.map(([name, source], i) => (
+        <li key={`${name}-${i}`} className="sheet-feat">
+          <span className="sheet-feat-name">{name}</span>
+          {source && <span className="sheet-feat-src">{source}</span>}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 const isObjectValue = (v: unknown) => v !== null && typeof v === "object";
@@ -479,7 +607,9 @@ function BlockCard({
   const loaded = getBlockNodes(block, nodes);
   const derivedRows = getDerivedRows(block, derived);
   const zero = loaded.length === 0 && derivedRows.length === 0 && ZERO_BLOCK_IDS.includes(block.id);
-  const unlocked = loaded.length > 0 || derivedRows.length > 0 || zero;
+  // the skills are listed from the start, before the base stats give them a value
+  const skillsFromStart = block.id === "skills";
+  const unlocked = loaded.length > 0 || derivedRows.length > 0 || zero || skillsFromStart;
   const [contentRef, clipped] = useClipped<HTMLElement>();
   // what the block shows, to pick the emblem of a class or a race
   const articleRef = useRef<HTMLElement>(null);
@@ -530,6 +660,11 @@ function BlockCard({
     statsCard ||
     (onlyNode && (single || isStatNode(loaded[0].node)) && block.variant !== "bar");
   const complete = loaded.length > 0 && filled === loaded.length && errors.length === 0;
+  // skills, saving throws: the modifiers say it all (colors show what is mastered), the
+  // list of the chosen skills is not repeated above them
+  const skillsPending = skillsFromStart && !derivedRows.some((r) => numberEntries(r.value));
+  const hasModifierList =
+    skillsPending || (MODIFIER_BLOCKS.includes(block.id) && derivedRows.some((r) => numberEntries(r.value)));
 
   const vines = (extra?: string) => (
     <span
@@ -614,7 +749,7 @@ function BlockCard({
             </div>
           ) : (
             <ul ref={contentRef as React.RefObject<HTMLUListElement>} className={cx("sheet-rows", clipped && "is-clipped")}>
-              {loaded.map(({ nid, node: n }) => (
+              {(hasModifierList ? [] : loaded).map(({ nid, node: n }) => (
                 <li key={nid} className="sheet-row">
                   {!single && <span className="sheet-row-name">{n.name}</span>}
                   <span
@@ -630,27 +765,49 @@ function BlockCard({
                   </span>
                 </li>
               ))}
-              {derivedRows.map((row) => (
-                <li key={row.id} className="sheet-row sheet-row--derived">
-                  {!single && <span className="sheet-row-name">{row.name}</span>}
-                  <span
-                    className={cx(
-                      "sheet-row-val",
-                      (single || isObjectValue(row.value)) && "sheet-row-val--wrap",
-                      isObjectValue(row.value) && "sheet-row-val--list",
-                    )}
-                  >
-                    <ValueText
-                      type={row.type.base ?? "string"}
-                      metadata={row.type.restrictions}
-                      options={row.type.options}
-                      item={row.type.item}
-                      value={row.value}
-                      stacked={single || isObjectValue(row.value)}
-                    />
+              {derivedRows.map((row) => {
+                const modifiers = MODIFIER_BLOCKS.includes(block.id) ? numberEntries(row.value) : null;
+                return (
+                  <li key={row.id} className="sheet-row sheet-row--derived">
+                    {!single && <span className="sheet-row-name">{row.name}</span>}
+                    <span
+                      className={cx(
+                        "sheet-row-val",
+                        modifiers
+                          ? "sheet-row-val--kv"
+                          : (single || isObjectValue(row.value)) && "sheet-row-val--wrap",
+                        !modifiers &&
+                          !(block.id === "features" && featureEntries(row.value)) &&
+                          isObjectValue(row.value) &&
+                          "sheet-row-val--list",
+                        block.id === "features" && !!featureEntries(row.value) && "sheet-row-val--feats",
+                      )}
+                    >
+                      {modifiers ? (
+                        <ModifierList entries={modifiers} blockId={block.id} derived={derived} />
+                      ) : block.id === "features" && featureEntries(row.value) ? (
+                        <FeatureList entries={featureEntries(row.value)!} />
+                      ) : (
+                        <ValueText
+                          type={row.type.base ?? "string"}
+                          metadata={row.type.restrictions}
+                          options={row.type.options}
+                          item={row.type.item}
+                          value={row.value}
+                          stacked={single || isObjectValue(row.value)}
+                        />
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
+              {skillsPending && (
+                <li className="sheet-row sheet-row--derived">
+                  <span className="sheet-row-val sheet-row-val--kv">
+                    <ModifierList entries={SKILL_PLACEHOLDER} blockId={block.id} derived={derived} />
                   </span>
                 </li>
-              ))}
+              )}
             </ul>
           )}
           {loaded.length > 0 && (

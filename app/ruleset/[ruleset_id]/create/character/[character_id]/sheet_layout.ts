@@ -31,20 +31,20 @@ export const GROUPS: { id: string; name: string; members: string[] }[] = [
 type Cell = { x: number; y: number; w: number; h: number };
 
 const COMPACT_LAYOUT: Record<string, Cell> = {
-  hero: { x: 0, y: 0, w: 6, h: 30 },
+  hero: { x: 0, y: 0, w: 6, h: 31 },
   inspiration: { x: 6, y: 0, w: 6, h: 2 },
   proficiency: { x: 6, y: 2, w: 6, h: 2 },
   saves: { x: 6, y: 4, w: 6, h: 7 },
-  skills: { x: 6, y: 11, w: 6, h: 12 },
-  passive: { x: 6, y: 23, w: 6, h: 2 },
-  proficiencies: { x: 6, y: 25, w: 6, h: 5 },
+  skills: { x: 6, y: 11, w: 6, h: 9 },
+  passive: { x: 6, y: 20, w: 6, h: 2 },
+  proficiencies: { x: 6, y: 22, w: 6, h: 9 },
   armor: { x: 12, y: 0, w: 4, h: 3 },
   initiative: { x: 16, y: 0, w: 4, h: 3 },
   speed: { x: 20, y: 0, w: 4, h: 3 },
   vitals: { x: 12, y: 3, w: 12, h: 6 },
   attacks: { x: 12, y: 9, w: 12, h: 8 },
-  equipment: { x: 12, y: 17, w: 6, h: 13 },
-  features: { x: 18, y: 17, w: 6, h: 13 },
+  equipment: { x: 12, y: 17, w: 6, h: 14 },
+  features: { x: 18, y: 17, w: 6, h: 14 },
 };
 
 export type SheetBlock = Block & { members?: Block[] };
