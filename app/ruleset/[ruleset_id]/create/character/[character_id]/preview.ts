@@ -12,22 +12,58 @@ export type DerivedComponent = {
 // Derived values by template id.
 export type Derived = Record<string, DerivedComponent>;
 
-// What the API computed for a character, read back from its saved draft.
-// Returns null when the character cannot be read (not saved yet, unknown...).
-export async function readDerived(
+// Map of component_id -> raw component value from static_components.
+export type StaticValueMap = Record<string, unknown>;
+
+export interface LoadedCharacter {
+  staticValues: StaticValueMap;
+  dynamicComponents: Derived;
+}
+
+/** Extracts component_id -> value from EntityComponents.static_components. */
+export function extractStaticValues(raw: unknown): StaticValueMap {
+  if (!raw || typeof raw !== "object") return {};
+  const result: StaticValueMap = {};
+  for (const [cid, entry] of Object.entries(raw as Record<string, unknown>)) {
+    const val =
+      entry && typeof entry === "object" && "value" in entry
+        ? (entry as { value: unknown }).value
+        : entry;
+    if (val !== undefined && val !== null) {
+      result[cid] = val;
+    }
+  }
+  return result;
+}
+
+/** Reads the character entity (static_components + dynamic_components) from the API. */
+export async function readCharacter(
   ruleset_id: string,
   character_id: string,
-): Promise<Derived | null> {
+): Promise<LoadedCharacter | null> {
   try {
     const resp = await fetch(`/api/${ruleset_id}/character/${character_id}`, {
       cache: "no-store",
     });
     if (!resp.ok) return null;
     const body = await resp.json();
-    return (body?.components?.dynamic_components ?? {}) as Derived;
+    return {
+      staticValues: extractStaticValues(body?.components?.static_components),
+      dynamicComponents: (body?.components?.dynamic_components ?? {}) as Derived,
+    };
   } catch {
     return null;
   }
+}
+
+// What the API computed for a character, read back from its saved draft.
+// Returns null when the character cannot be read (not saved yet, unknown...).
+export async function readDerived(
+  ruleset_id: string,
+  character_id: string,
+): Promise<Derived | null> {
+  const loaded = await readCharacter(ruleset_id, character_id);
+  return loaded ? loaded.dynamicComponents : null;
 }
 
 export type Preview = { derived: Derived } | { error: string };

@@ -42,6 +42,20 @@ export function getNodeValue(n: node) {
     : n.comp;
 }
 
+// Populates a node's comp from a raw component value (inverse of getNodeValue).
+export function fillNodeValue(n: node, val: unknown): node {
+  if (val === undefined || val === null) return n;
+  const types = n.component_types ?? [];
+  if (types.length === 1) {
+    const key = types[0].name ?? types[0].base ?? "Value";
+    return { ...n, comp: { [key]: val } };
+  }
+  return {
+    ...n,
+    comp: val && typeof val === "object" ? (val as Record<string, any>) : {},
+  };
+}
+
 // Converts a nodeList into a ComponentMap ({ [comp_id]: value }) expected by
 // the type validation API.
 export function nodesToComponentMap(nodes: nodeList): Record<string, unknown> {
