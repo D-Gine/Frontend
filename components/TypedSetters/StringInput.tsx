@@ -3,6 +3,7 @@
 import { useId } from "react";
 import { TypedSetter } from "./typed_setter.type";
 import { useTypeValidation } from "./use_type_validation";
+import GenerateButton from "./GenerateButton";
 import "./setters.css";
 
 // Text field. When the restrictions hold `suggestions` they are offered as the
@@ -28,6 +29,11 @@ export default function StringSetter({
   );
   return (
     <>
+      <GenerateButton
+        typeId={type_interface.type_id}
+        components={components}
+        onGenerated={(value) => setter({ ...component, [name]: value })}
+      />
       <input
         className="ts-input"
         type="text"

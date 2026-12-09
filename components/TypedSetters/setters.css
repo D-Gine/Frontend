@@ -2,7 +2,8 @@
 .ts-list,
 .ts-note,
 .ts-input,
-.ts-dict {
+.ts-dict,
+.ts-generate {
   --ts-accent: var(--sheet-red, var(--accent, #7a1f14));
   --ts-ink: var(--ink, #2a1a14);
   --ts-muted: var(--muted, #5f5043);
@@ -327,6 +328,37 @@
 .ts-guide-option input { margin-top: .3em; accent-color: var(--ts-accent); }
 .ts-guide-pick { margin-top: 4px; }
 
+.ts-generate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.ts-generate-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--ts-radius, 8px);
+  border: 1px solid var(--ts-line);
+  background: var(--ts-paper);
+  color: var(--ts-ink);
+  font-size: .9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.ts-generate-btn:hover:not(:disabled),
+.ts-generate-btn:focus-visible:not(:disabled) {
+  border-color: var(--ts-accent);
+  color: var(--ts-accent);
+  outline: none;
+}
+.ts-generate-btn:disabled {
+  opacity: .5;
+  cursor: default;
+}
 
 /* Big carousel: one choice per slide */
 .ts-slides {

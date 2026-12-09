@@ -11,7 +11,7 @@ import { resolveDependency } from "@/components/TypedSetters/dependent_choices";
 import { SubmitError, submitCharacter } from "./submit";
 import { friendlyError } from "./friendly_errors";
 import { type as TypeShape } from "@/components/TypedSetters/typed_setter.type";
-import { node, nodeList, adaptNode, nodesToComponentMap } from "./node_type";
+import { node, nodeList, adaptNode, getNodeValue, nodesToComponentMap } from "./node_type";
 import { Derived, previewDerived, readDerived } from "./preview";
 import { FIELD_DEFAULTS, fieldSuggestions } from "./field_defaults";
 import { validateNode } from "./validate_node";
@@ -23,7 +23,7 @@ import {
   renderDashboard,
   themeOverrides,
 } from "./dashboard";
-import type { LucideIcon } from "lucide-react";
+import { Sparkles, type LucideIcon } from "lucide-react";
 import { DEFAULT_ICONS, ICON_LIBRARY } from "@/components/TypedSetters/choosers/icons";
 import "./sheet.css";
 
@@ -1234,6 +1234,8 @@ export default function CharacterCreation({
   const [stepError, setStepError] = useState<string | null>(null);
   const [forgeError, setForgeError] = useState<string | null>(null);
   const [advancing, setAdvancing] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [characterName, setCharacterName] = useState("");
   const [nodeErrors, setNodeErrors] = useState<Record<string, string>>({});
   // Values computed by the rules from the steps validated so far.
   const [derived, setDerived] = useState<Derived>({});
@@ -1678,6 +1680,146 @@ export default function CharacterCreation({
     }
   };
 
+  const handleGenerateCharacter = async () => {
+    if (!ruleset_id || generating || advancing) return;
+    setGenerating(true);
+    setStepError(null);
+    setNodeErrors({});
+    try {
+      const resp = await fetch(`/api/${ruleset_id}/character/generate`);
+      if (!resp.ok) {
+        alert(`Failed to generate character (${resp.status})`);
+        return;
+      }
+      const data: {
+        node_list?: Record<string, unknown>;
+        current_tree?: { node_id?: string; next?: any };
+      } = await resp.json();
+
+      const nodeValues = data.node_list ?? {};
+      const path: string[] = [];
+      let cursor = data.current_tree;
+      while (cursor?.node_id) {
+        path.push(cursor.node_id);
+        cursor = cursor.next;
+      }
+
+      const withGeneratedValue = (n: node, val: unknown): node => {
+        if (val === undefined) return n;
+        const types = n.component_types ?? [];
+        if (types.length === 1) {
+          const key = types[0].name ?? types[0].base ?? "Value";
+          return { ...n, comp: { [key]: val } };
+        }
+        return {
+          ...n,
+          comp: val && typeof val === "object" ? (val as Record<string, any>) : {},
+        };
+      };
+
+      const nextNodes: nodeList = {};
+      const nextCommitted: Record<string, node["comp"]> = { ...committed };
+
+      for (const fid of freeNodeIds) {
+        if (nodes[fid]) {
+          const updated =
+            fid in nodeValues
+              ? withGeneratedValue(nodes[fid], nodeValues[fid])
+              : nodes[fid];
+          nextNodes[fid] = updated;
+          if (fid in nodeValues) {
+            nextCommitted[fid] = updated.comp;
+          }
+        }
+      }
+
+      if (path.length > 0) {
+        let first = nodes[path[0]];
+        if (!first) {
+          const firstResp = await fetch(`/api/${ruleset_id}/first_node`);
+          if (firstResp.ok) {
+            const adapted = adaptNode(await firstResp.json());
+            if (adapted && adapted.id === path[0]) {
+              first = adapted.node;
+            }
+          }
+        }
+
+        if (first) {
+          nextNodes[path[0]] = withGeneratedValue(first, nodeValues[path[0]]);
+
+          const buildTree = (ids: string[]) => {
+            let tree: any = undefined;
+            for (let i = ids.length - 1; i >= 0; i--) {
+              tree = tree ? { node_id: ids[i], next: tree } : { node_id: ids[i] };
+            }
+            return tree;
+          };
+
+          for (let i = 0; i < path.length - 1; i++) {
+            const curId = path[i];
+            const expectedNextId = path[i + 1];
+            const prefix = path.slice(0, i + 1);
+            const prefixValues: Record<string, unknown> = {};
+            for (const nid of prefix) {
+              prefixValues[nid] =
+                nid in nodeValues ? nodeValues[nid] : getNodeValue(nextNodes[nid]);
+            }
+
+            let nextNodeObj = nodes[expectedNextId];
+            if (!nextNodeObj) {
+              const nextResp = await fetch(
+                `/api/nodes/${ruleset_id}/get_next_node/${curId}`,
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    node_values: prefixValues,
+                    current_tree: buildTree(prefix),
+                  }),
+                },
+              );
+              if (nextResp.ok) {
+                const adapted = adaptNode(await nextResp.json());
+                if (adapted) {
+                  nextNodeObj = adapted.node;
+                }
+              }
+            }
+
+            if (!nextNodeObj) break;
+            nextNodes[curId] = {
+              ...nextNodes[curId],
+              next: expectedNextId,
+              last: false,
+            };
+            nextNodes[expectedNextId] = withGeneratedValue(
+              nextNodeObj,
+              nodeValues[expectedNextId],
+            );
+          }
+
+          const lastId = path[path.length - 1];
+          if (nextNodes[lastId]) {
+            nextNodes[lastId] = { ...nextNodes[lastId], last: true, next: null };
+          }
+        }
+      }
+
+      setCommitted(nextCommitted);
+      setNodes(nextNodes);
+      setCurrentPath(path);
+      setCurrentNode(path[path.length - 1]);
+      validatedRef.current = path;
+      refreshDerived(path, nextCommitted);
+    } catch (e) {
+      console.error(e);
+      alert("Failed to generate character");
+    } finally {
+      setGenerating(false);
+    }
+  };
+
   const modalBlock = blocks.find((b) => b.id === openBlock);
   const blockById = useMemo(
     () => new Map(blocks.map((b) => [b.id, b])),
@@ -1703,6 +1845,29 @@ export default function CharacterCreation({
             <span>◆</span>
           </div>
           <h1 className="sheet-title">Character Sheet</h1>
+          <label className="mt-4 flex items-center justify-center gap-3">
+            <span className="sheet-field-label">Character name</span>
+            <input
+              ref={nameRef}
+              type="text"
+              value={characterName}
+              maxLength={64}
+              placeholder="Name your character"
+              onChange={(e) => setCharacterName(e.target.value)}
+              className="w-64 rounded-sm border border-current/40 bg-transparent px-3 py-1 text-center"
+            />
+          </label>
+          <div className="mt-4 flex justify-center">
+            <button
+              type="button"
+              className="btn inline-flex items-center gap-2 rounded-sm border border-current/40 px-4 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={handleGenerateCharacter}
+              disabled={generating || advancing}
+            >
+              {/*<Sparkles size={16} aria-hidden />*/}
+              {generating ? "Generating..." : "Generate Character"}
+            </button>
+          </div>
         </header>
 
         <main id="main-content" className="sheet-main">

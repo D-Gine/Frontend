@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { clamp } from "@/app/utils/clamp";
 
 const asNumber = (v: unknown) => (typeof v === "number" ? v : undefined);
@@ -22,6 +22,14 @@ export function useNumberField(
   const max = asNumber(metadata.max);
   const step = asNumber(metadata.step) ?? 1;
   const [text, setText] = useState(initial === undefined || initial === null ? "" : String(initial));
+
+  useEffect(() => {
+    const next = initial === undefined || initial === null ? "" : String(initial);
+    if (parse(text) !== (typeof initial === "number" ? initial : undefined)) {
+      setText(next);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial]);
 
   const allowMinus = min === undefined || min < 0;
   const pattern = new RegExp(

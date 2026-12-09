@@ -10,6 +10,7 @@ import { fieldLabel, sortFields } from "../TypedShower/field_labels";
 import { withOverrides } from "./overrides";
 import { useRulesetId } from "./ruleset_id";
 import { useTypeValidation } from "./use_type_validation";
+import GenerateButton from "./GenerateButton";
 import StartingEquipmentSetter from "./StartingEquipmentSetter";
 import "./setters.css";
 
@@ -162,12 +163,27 @@ function FreeDictionary({
 }
 
 export default function DictionarySetter(props: TypedSetter) {
-  if (props.type_interface.restrictions?.guide?.kind === "starting_equipment") {
-    return <StartingEquipmentSetter {...props} />;
+  const { component, setter, type_interface, components } = props;
+  const name = type_interface.name ?? type_interface.base;
+  const iface = type_interface.restrictions?.interface;
+
+  let content;
+  if (type_interface.restrictions?.guide?.kind === "starting_equipment") {
+    content = <StartingEquipmentSetter {...props} />;
+  } else if (iface && typeof iface === "object" && Object.keys(iface).length > 0) {
+    content = <InterfaceDictionary {...props} />;
+  } else {
+    content = <FreeDictionary {...props} />;
   }
-  const iface = props.type_interface.restrictions?.interface;
-  if (iface && typeof iface === "object" && Object.keys(iface).length > 0) {
-    return <InterfaceDictionary {...props} />;
-  }
-  return <FreeDictionary {...props} />;
+
+  return (
+    <>
+      <GenerateButton
+        typeId={type_interface.type_id}
+        components={components}
+        onGenerated={(value) => setter({ ...component, [name]: value })}
+      />
+      {content}
+    </>
+  );
 }
