@@ -2172,3 +2172,92 @@ html[data-contrast="high"] .hero {
 }
 .sheet-group[data-group="hero"] [data-block="class"] .sheet-block-head,
 .sheet-group[data-group="hero"] [data-block="level"] .sheet-block-head { margin-top: auto; }
+
+/* ---- Equipment: an inventory, one line per item, the quantity on the right (nothing for one) ---- */
+.sheet-block[data-block="equipment"] .sv-dict,
+.sheet-block[data-block="equipment"] .sv-primary { display: block; width: 100%; padding: 0; border: 0; }
+.sheet-block[data-block="equipment"] .sv-list {
+  display: grid;
+  gap: 0;
+  width: 100%;
+  max-height: none;
+  padding: 2px 6px;
+}
+.sheet-block[data-block="equipment"] .sv-list li {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 2px;
+  border: 0;
+  border-bottom: 1px dotted color-mix(in srgb, var(--sheet-line) 80%, transparent);
+  border-radius: 0;
+  background: none;
+  font-size: .95rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+}
+.sheet-block[data-block="equipment"] .sv-list li::before { display: none; }
+.sheet-block[data-block="equipment"] .sv-qty {
+  flex: none;
+  margin: 0;
+  padding: 0 .55em;
+  border: 1px solid var(--sheet-gold);
+  border-radius: 999px;
+  font-size: .75rem;
+  line-height: 1.5;
+}
+.sheet-block[data-block="equipment"] .sv-qty--one { display: none; }
+
+/* ---- Spells: per class, the cantrips and the spells level by level, as small tags ---- */
+.sheet-block[data-block="attacks"] .sheet-rows {
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 6px 22px;
+  padding-top: 6px;
+}
+.sheet-block[data-block="attacks"] .sheet-row { flex-direction: column; justify-content: flex-start; align-items: stretch; min-width: 0; }
+.sheet-block[data-block="attacks"] .sheet-row-name {
+  order: -1;
+  margin: 0 0 4px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid color-mix(in srgb, var(--sheet-line) 70%, transparent);
+  font-family: var(--font-heading);
+  font-size: .68rem;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--sheet-caption);
+}
+.sheet-row-val--spells {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  column-width: auto;
+  font-style: normal;
+  font-weight: 500;
+}
+.sheet-spells { display: grid; gap: 5px; }
+.sheet-spell-group { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); gap: 6px; align-items: start; }
+.sheet-spell-label {
+  padding-top: 2px;
+  font-family: var(--font-heading);
+  font-size: .62rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--sheet-red);
+}
+.sheet-spell-tags { display: flex; flex-wrap: wrap; gap: 3px 4px; }
+.sheet-spell {
+  padding: 0 .6em;
+  border: 1px solid color-mix(in srgb, var(--sheet-line) 75%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sheet-paper) 55%, white);
+  font-size: .78rem;
+  font-weight: 600;
+  line-height: 1.55;
+  color: var(--ink);
+}

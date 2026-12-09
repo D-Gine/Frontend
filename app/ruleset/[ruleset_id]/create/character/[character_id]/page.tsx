@@ -7,6 +7,7 @@ import { ValueText } from "@/components/TypedShower/ValueText";
 import { fieldLabel as abilityLabel, sortFields } from "@/components/TypedShower/field_labels";
 import { useTypes } from "@/components/TypedSetters/type_cache";
 import { useRulesetId } from "@/components/TypedSetters/ruleset_id";
+import { useEnumOptions } from "@/components/TypedSetters/enum_options";
 import { resolveDependency } from "@/components/TypedSetters/dependent_choices";
 import { SubmitError, submitCharacter } from "./submit";
 import { friendlyError } from "./friendly_errors";
@@ -363,7 +364,7 @@ function QuantityItem({ t, value }: { t: TypeLike; value: unknown }) {
   const rest = fields.filter((f) => f !== qty);
   return (
     <>
-      <span className="sv-qty">×{String(qty.value)}</span>
+      <span className={qty.value === 1 ? "sv-qty sv-qty--one" : "sv-qty"}>×{String(qty.value)}</span>
       {rest.map((f, i) => (
         <React.Fragment key={f.key}>
           {i > 0 && ", "}
@@ -371,6 +372,76 @@ function QuantityItem({ t, value }: { t: TypeLike; value: unknown }) {
         </React.Fragment>
       ))}
     </>
+  );
+}
+
+
+// ---- Spells: cantrips, then the spells level by level, as small tags -----------
+
+const SPELL_NAME = /^(\d+)\s*·\s*(.+)$/;
+
+// one list of spells (ids of enums): grouped by level when the names read "3 · Haste"
+function SpellGroups({ field }: { field: Field }) {
+  const rulesetId = useRulesetId();
+  const t = field.sub;
+  const { nested, items } = useListItems(t ?? ({ base: "list" } as TypeLike), field.value);
+  const tags: string[] = Array.isArray(nested?.restrictions?.tags) ? nested!.restrictions!.tags : [];
+  const own = nested?.options as { id: string; name: string }[] | undefined;
+  const { options: fetched } = useEnumOptions(own && own.length > 0 ? undefined : rulesetId, tags);
+  const list = own && own.length > 0 ? own : fetched;
+
+  if (!t || t.base !== "list" || !nested || (nested.base !== "enum" && nested.base !== "enum_tag")) {
+    return (
+      <div className="sheet-spell-group">
+        <span className="sheet-spell-label">{fieldLabel(field.key)}</span>
+        <span className="sheet-spell-tags">{t ? <PlainValue t={t} value={field.value} /> : fmt(field.value)}</span>
+      </div>
+    );
+  }
+
+  const byLevel = new Map<number, string[]>();
+  for (const { value: id } of items) {
+    const name = list.find((o) => o.id === id)?.name;
+    if (!name) continue;
+    const m = SPELL_NAME.exec(name);
+    const level = m ? Number(m[1]) : 0;
+    const label = m ? m[2] : name;
+    const names = byLevel.get(level) ?? [];
+    if (!names.includes(label)) names.push(label);
+    byLevel.set(level, names);
+  }
+  const levels = [...byLevel.keys()].sort((a, b) => a - b);
+  if (levels.length === 0) return null;
+  // a list without any level (cantrips) takes the name of its field
+  const hasLevels = levels.some((l) => l > 0);
+  return (
+    <>
+      {levels.map((level) => (
+        <div key={level} className="sheet-spell-group">
+          <span className="sheet-spell-label">
+            {hasLevels && level > 0 ? `Level ${level}` : fieldLabel(field.key)}
+          </span>
+          <span className="sheet-spell-tags">
+            {byLevel.get(level)!.map((name) => (
+              <span key={name} className="sheet-spell">
+                {name}
+              </span>
+            ))}
+          </span>
+        </div>
+      ))}
+    </>
+  );
+}
+
+function SpellBook({ t, value }: { t: TypeLike; value: unknown }) {
+  const fields = useDictionaryFields(t, value);
+  return (
+    <div className="sheet-spells">
+      {fields.map((field) => (
+        <SpellGroups key={field.key} field={field} />
+      ))}
+    </div>
   );
 }
 
@@ -792,12 +863,17 @@ function BlockCard({
                     className={cx(
                       "sheet-row-val",
                       (single || isCollection(n)) && "sheet-row-val--wrap",
-                      isCollection(n) && "sheet-row-val--list",
+                      isCollection(n) && block.id !== "attacks" && "sheet-row-val--list",
+                      block.id === "attacks" && isCollection(n) && "sheet-row-val--spells",
                       !single && !isCollection(n) && isTextNode(n) && "sheet-row-val--text",
                       !isFilled(n) && "sheet-row-val--empty",
                     )}
                   >
-                    <NodeValue n={n} stacked={single || isCollection(n)} />
+                    {block.id === "attacks" && nodeType(n)?.base === "dictionary" ? (
+                      <SpellBook t={nodeType(n)!} value={nodeRawValue(n)} />
+                    ) : (
+                      <NodeValue n={n} stacked={single || isCollection(n)} />
+                    )}
                   </span>
                 </li>
               ))}
