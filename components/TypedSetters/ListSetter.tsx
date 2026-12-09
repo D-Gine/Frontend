@@ -13,6 +13,7 @@ import { useRulesetId } from "./ruleset_id";
 import { asValues, resolveDependency, takenElsewhere } from "./dependent_choices";
 import { useTypeValidation } from "./use_type_validation";
 import GenerateButton from "./GenerateButton";
+import { NestedGenerate } from "./generate_scope";
 import "./setters.css";
 
 const hasValue = (v: unknown) => v !== undefined && v !== null && v !== "";
@@ -229,12 +230,14 @@ export default function ListSetter({
         components={components}
         onGenerated={(value) => setter({ ...component, [name]: value })}
       />
-      <Layout
-        name={name}
-        items={items}
-        filled={items.filter(hasValue).length}
-        renderItem={renderItem}
-      />
+      <NestedGenerate>
+        <Layout
+          name={name}
+          items={items}
+          filled={items.filter(hasValue).length}
+          renderItem={renderItem}
+        />
+      </NestedGenerate>
       {controls}
       {error_text}
     </>

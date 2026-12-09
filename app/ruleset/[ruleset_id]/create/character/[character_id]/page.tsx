@@ -1235,7 +1235,6 @@ export default function CharacterCreation({
   const [forgeError, setForgeError] = useState<string | null>(null);
   const [advancing, setAdvancing] = useState(false);
   const [generating, setGenerating] = useState(false);
-  const [characterName, setCharacterName] = useState("");
   const [nodeErrors, setNodeErrors] = useState<Record<string, string>>({});
   // Values computed by the rules from the steps validated so far.
   const [derived, setDerived] = useState<Derived>({});
@@ -1845,18 +1844,6 @@ export default function CharacterCreation({
             <span>◆</span>
           </div>
           <h1 className="sheet-title">Character Sheet</h1>
-          <label className="mt-4 flex items-center justify-center gap-3">
-            <span className="sheet-field-label">Character name</span>
-            <input
-              ref={nameRef}
-              type="text"
-              value={characterName}
-              maxLength={64}
-              placeholder="Name your character"
-              onChange={(e) => setCharacterName(e.target.value)}
-              className="w-64 rounded-sm border border-current/40 bg-transparent px-3 py-1 text-center"
-            />
-          </label>
           <div className="mt-4 flex justify-center">
             <button
               type="button"

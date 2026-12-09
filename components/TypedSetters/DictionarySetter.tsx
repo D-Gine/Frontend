@@ -11,6 +11,7 @@ import { withOverrides } from "./overrides";
 import { useRulesetId } from "./ruleset_id";
 import { useTypeValidation } from "./use_type_validation";
 import GenerateButton from "./GenerateButton";
+import { NestedGenerate } from "./generate_scope";
 import StartingEquipmentSetter from "./StartingEquipmentSetter";
 import "./setters.css";
 
@@ -183,7 +184,7 @@ export default function DictionarySetter(props: TypedSetter) {
         components={components}
         onGenerated={(value) => setter({ ...component, [name]: value })}
       />
-      {content}
+      <NestedGenerate>{content}</NestedGenerate>
     </>
   );
 }

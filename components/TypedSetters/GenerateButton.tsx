@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Sparkles } from "lucide-react";
 import { useRulesetId } from "./ruleset_id";
+import { useInsideGenerate } from "./generate_scope";
 import "./setters.css";
 
 interface GenerateButtonProps {
@@ -19,8 +20,9 @@ export default function GenerateButton({
   const rulesetId = useRulesetId();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const inside = useInsideGenerate();
 
-  if (!rulesetId || !typeId) {
+  if (inside || !rulesetId || !typeId) {
     return null;
   }
 
