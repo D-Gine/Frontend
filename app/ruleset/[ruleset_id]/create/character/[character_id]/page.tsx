@@ -20,12 +20,13 @@ import {
   Block,
   Dashboard,
   fetchDashboard,
+  HeroArtContext,
   renderDashboard,
   themeOverrides,
 } from "./dashboard";
 import { Sparkles, type LucideIcon } from "lucide-react";
 import { DEFAULT_ICONS, ICON_LIBRARY } from "@/components/TypedSetters/choosers/icons";
-import { BLOCK_FAMILY, BlockIcon, Emblems, emblemsOf } from "./block_style";
+import { BLOCK_FAMILY, BlockIcon, Emblems, classArtOf, emblemsOf } from "./block_style";
 import "./sheet.css";
 
 const IMAGE_SRC = /^(https?:|\/|data:)/;
@@ -1303,6 +1304,19 @@ export default function CharacterCreation({
     };
   }, [ruleset_id, character_id]);
   const previewSeq = useRef(0);
+  // the picture of the chosen class fills the hero block on the right (--class-art)
+  const pageRef = useRef<HTMLDivElement>(null);
+  const [classArt, setClassArt] = useState<string | undefined>();
+  useEffect(() => {
+    const root = pageRef.current;
+    if (!root) return;
+    const read = () =>
+      setClassArt(classArtOf(root.querySelector('article[data-block="class"]')?.textContent ?? ""));
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(root, { subtree: true, childList: true, characterData: true });
+    return () => observer.disconnect();
+  }, []);
   // What the free steps held when they were validated (or started with). Only
   // this is sent: what is typed and not validated is dropped on close.
   const [committed, setCommitted] = useState<Record<string, node["comp"]>>({});
@@ -1888,7 +1902,11 @@ export default function CharacterCreation({
   }
 
   return (
-    <div className="sheet-page page-min-h" style={themeStyle}>
+    <div
+      ref={pageRef}
+      className="sheet-page page-min-h"
+      style={themeStyle}
+    >
       {fontImport && <style>{`@import url('${fontImport}');`}</style>}
 
       <div className="sheet-content">
@@ -1913,6 +1931,7 @@ export default function CharacterCreation({
           ) : (
             <div className="sheet-workspace">
               <div className="sheet-board-col">
+                <HeroArtContext.Provider value={classArt}>
                 {renderDashboard(dashboard.grafloria, dashboard.blocks, (block) => (
                   <BlockCard
                     block={blockById.get(block.id) ?? block}
@@ -1926,6 +1945,7 @@ export default function CharacterCreation({
                     }}
                   />
                 ))}
+                </HeroArtContext.Provider>
               </div>
               {/* Summary on the right: switched off for now.
               <CharacterPanel

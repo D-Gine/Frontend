@@ -6,34 +6,45 @@ import type { Block, Grafloria } from "./dashboard";
  * the ruleset is one of the known ones; any other sheet keeps the layout of its config.
  */
 export const GROUPS: { id: string; name: string; members: string[] }[] = [
+  // one tall block on the left: the picture of the class, who the hero is, and what it is like
   {
-    id: "identity",
-    name: "Identity",
-    members: ["level", "class", "background", "player", "race", "alignment", "xp"],
+    id: "hero",
+    name: "Hero",
+    members: [
+      "class",
+      "race",
+      "level",
+      "player",
+      "background",
+      "alignment",
+      "xp",
+      "abilities",
+      "traits",
+      "ideals",
+      "bonds",
+      "flaws",
+    ],
   },
   { id: "vitals", name: "Hit points", members: ["hp", "temp_hp", "hit_dice", "death_saves"] },
-  { id: "personality", name: "Personality", members: ["traits", "ideals", "bonds", "flaws"] },
 ];
 
 type Cell = { x: number; y: number; w: number; h: number };
 
 const COMPACT_LAYOUT: Record<string, Cell> = {
-  identity: { x: 0, y: 0, w: 24, h: 4 },
-  abilities: { x: 0, y: 4, w: 4, h: 17 },
-  inspiration: { x: 4, y: 4, w: 6, h: 2 },
-  proficiency: { x: 4, y: 6, w: 6, h: 2 },
-  saves: { x: 4, y: 8, w: 6, h: 6 },
-  skills: { x: 4, y: 14, w: 6, h: 10 },
-  armor: { x: 10, y: 4, w: 3, h: 3 },
-  initiative: { x: 13, y: 4, w: 3, h: 3 },
-  speed: { x: 16, y: 4, w: 3, h: 3 },
-  vitals: { x: 10, y: 7, w: 9, h: 6 },
-  attacks: { x: 10, y: 13, w: 9, h: 8 },
-  equipment: { x: 10, y: 21, w: 9, h: 7 },
-  personality: { x: 19, y: 4, w: 5, h: 8 },
-  features: { x: 19, y: 12, w: 5, h: 14 },
-  passive: { x: 0, y: 24, w: 10, h: 2 },
-  proficiencies: { x: 0, y: 26, w: 10, h: 4 },
+  hero: { x: 0, y: 0, w: 6, h: 30 },
+  inspiration: { x: 6, y: 0, w: 6, h: 2 },
+  proficiency: { x: 6, y: 2, w: 6, h: 2 },
+  saves: { x: 6, y: 4, w: 6, h: 7 },
+  skills: { x: 6, y: 11, w: 6, h: 12 },
+  passive: { x: 6, y: 23, w: 6, h: 2 },
+  proficiencies: { x: 6, y: 25, w: 6, h: 5 },
+  armor: { x: 12, y: 0, w: 4, h: 3 },
+  initiative: { x: 16, y: 0, w: 4, h: 3 },
+  speed: { x: 20, y: 0, w: 4, h: 3 },
+  vitals: { x: 12, y: 3, w: 12, h: 6 },
+  attacks: { x: 12, y: 9, w: 12, h: 8 },
+  equipment: { x: 12, y: 17, w: 6, h: 13 },
+  features: { x: 18, y: 17, w: 6, h: 13 },
 };
 
 export type SheetBlock = Block & { members?: Block[] };

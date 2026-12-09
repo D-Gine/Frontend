@@ -104,17 +104,27 @@ const GrafloriaDashboard = dynamic(
   { ssr: false },
 );
 
+/** The picture of the chosen class, shown at the top of the hero block. */
+export const HeroArtContext = createContext<string | undefined>(undefined);
+
 const BlockRenderContext = createContext<(block: Block) => React.ReactNode>(
   () => null,
 );
 
 function BlockWidget({ data }: WidgetProps<SheetBlock>) {
   const render = useContext(BlockRenderContext);
+  const art = useContext(HeroArtContext);
   // a group: its blocks share one panel
   if (data.members) {
     return (
       <div className="gf-widget">
         <div className="sheet-panel sheet-group" data-group={data.id}>
+          {data.id === "hero" && art && (
+            <div className="sheet-group-art" aria-hidden>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img key={art} src={art} alt="" />
+            </div>
+          )}
           {data.members.map((m) => (
             <div key={m.id} className="sheet-group-cell" style={{ gridArea: m.id }}>
               {render(m)}

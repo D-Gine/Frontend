@@ -1500,14 +1500,6 @@ html[data-contrast="high"] .hero {
 .sheet-group .sheet-block[data-family].sheet-unlock { padding: 4px 6px; }
 .sheet-group .sheet-block.sheet-unlock:hover { transform: none; box-shadow: none; background: color-mix(in srgb, var(--sheet-gold) 8%, transparent); }
 
-.sheet-group[data-group="identity"] {
-  /* Class and Race: taller portraits on the left; the other fields in 3 x 2 */
-  grid-template-columns: 9.5rem 9.5rem minmax(0, 1.6fr) minmax(0, 1.6fr) minmax(0, 1fr);
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  grid-template-areas:
-    "class race background player level"
-    "class race alignment xp xp";
-}
 .sheet-group[data-group="vitals"] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: 1.25fr 1fr;
@@ -1515,12 +1507,47 @@ html[data-contrast="high"] .hero {
     "hp temp_hp"
     "hit_dice death_saves";
 }
-.sheet-group[data-group="personality"] {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: repeat(4, minmax(0, 1fr));
-  grid-template-areas: "traits" "ideals" "bonds" "flaws";
-  gap: 4px;
+
+/* Hero: the picture of the class on top, fading into the paper where the details begin. */
+.sheet-group[data-group="hero"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: 4.6fr 1fr 1fr 1fr 1fr 2.8fr repeat(4, minmax(0, 1fr));
+  grid-template-areas:
+    "class class"
+    "player level"
+    "race race"
+    "background background"
+    "alignment xp"
+    "abilities abilities"
+    "traits traits"
+    "ideals ideals"
+    "bonds bonds"
+    "flaws flaws";
+  gap: 4px 10px;
+  padding: 8px 12px 10px;
+  background: var(--sheet-paper);
 }
+/* class: its name, on a plate at the bottom of the picture (the picture is the background) */
+.sheet-group[data-group="hero"] .sheet-group-cell:has(> [data-block="class"]) { align-self: end; }
+.sheet-group[data-group="hero"] [data-block="class"] {
+  height: auto;
+  background: color-mix(in srgb, var(--sheet-paper) 86%, transparent);
+  border: 1px solid var(--sheet-line);
+  border-radius: 2px;
+  box-shadow: 0 2px 6px rgba(60, 40, 20, .25);
+}
+.sheet-group[data-group="hero"] .sheet-block--emblem .sheet-emblems { display: none; }
+.sheet-group[data-group="hero"] .sheet-block--emblem .sheet-display,
+.sheet-group[data-group="hero"] .sheet-block--emblem .sheet-rows {
+  position: static;
+  width: auto;
+  height: auto;
+  padding: 2px 4px;
+  overflow: hidden;
+  clip: auto;
+  white-space: normal;
+}
+.sheet-group[data-group="hero"] .sv-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 
 /* A collection in a block (skills, features, paths...): small readable lines,
    in columns when there are many, instead of a long italic sentence. */
@@ -1549,3 +1576,116 @@ html[data-contrast="high"] .hero {
   font-weight: 600;
   line-height: 1.25;
 }
+
+/* hero: the class names take the room they need (at most three lines); the six scores fill the width */
+.sheet-group[data-group="hero"] [data-block="class"] .sheet-display {
+  flex: 0 0 auto;
+  max-height: 4.6rem;
+  text-align: left;
+}
+.sheet-group[data-group="hero"] [data-block="abilities"] .sheet-display { place-items: stretch; }
+.sheet-group[data-group="hero"] [data-block="abilities"] .sv-stats { width: 100%; }
+.sheet-group[data-group="hero"] [data-block="abilities"] .sv-stat { max-width: none; }
+.sheet-group[data-group="hero"] [data-block="class"] .sheet-display {
+  container-type: normal; /* size containment would give it no height of its own */
+  place-items: start;
+  min-height: 1.8rem;
+}
+.sheet-group[data-group="hero"] [data-block="abilities"] .sv-stat-label { font-size: .42rem; letter-spacing: 0; }
+.sheet-group[data-group="hero"] [data-block="abilities"] .sv-stat { padding-inline: 2px; }
+
+/* the fields lying over the picture sit on a light glass */
+.sheet-group[data-group="hero"] .sheet-group-cell:has(> [data-block="player"], > [data-block="level"], > [data-block="race"]) > .sheet-block.sheet-panel {
+  background: color-mix(in srgb, var(--sheet-paper) 78%, transparent);
+  border-radius: 3px;
+}
+
+/* the picture of the class: wider than the block, it fills the top and fades into the paper */
+.sheet-group-art {
+  position: absolute;
+  inset: 0 0 auto 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sheet-group-art img {
+  display: block;
+  width: 128%;
+  max-width: none;
+  height: auto;
+  margin-left: -14%;
+  -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent);
+  mask-image: linear-gradient(to bottom, #000 45%, transparent);
+}
+.sheet-group[data-group="hero"] > .sheet-group-cell { position: relative; z-index: 1; }
+
+/* ---- Hero: a lighter touch than a full plate, the vines of the locked blocks stay ---- */
+.sheet-group[data-group="hero"] [data-block="class"] {
+  background: color-mix(in srgb, var(--sheet-paper) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sheet-line) 70%, transparent);
+  border-radius: 2px;
+  box-shadow: 0 1px 4px rgba(60, 40, 20, .18);
+  padding: 4px 8px 2px;
+}
+.sheet-group[data-group="hero"] [data-block="class"] .sheet-display { min-height: 0; padding: 0; }
+.sheet-group[data-group="hero"] .sheet-group-cell:has(> [data-block="player"], > [data-block="level"], > [data-block="race"]) > .sheet-block.sheet-panel:not(.sheet-block--locked) {
+  background: color-mix(in srgb, var(--sheet-paper) 58%, transparent);
+  border-radius: 2px;
+}
+
+/* the identity fields all look alike: class, name, level, race, background, alignment, XP */
+.sheet-group[data-group="hero"] .sheet-block.sheet-panel:is([data-block="class"], [data-block="player"], [data-block="level"], [data-block="race"], [data-block="background"], [data-block="alignment"], [data-block="xp"]):not(.sheet-block--locked) {
+  background: color-mix(in srgb, var(--sheet-paper) 58%, transparent);
+  border: 0;
+  border-radius: 2px;
+  box-shadow: none;
+}
+/* the class is as small as the others: its names in a row of small chips */
+.sheet-group[data-group="hero"] [data-block="class"] { padding: 2px 6px; }
+.sheet-group[data-group="hero"] [data-block="class"] .sheet-display { text-align: center; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-list,
+.sheet-group[data-group="hero"] [data-block="class"] .sheet-display > * {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+}
+.sheet-group[data-group="hero"] [data-block="class"] .sv-list li,
+.sheet-group[data-group="hero"] [data-block="class"] .sv-line {
+  padding: 0 .55em;
+  font-size: .82rem;
+  line-height: 1.5;
+}
+/* race: its name needs no second label under the value, and no fade at the bottom */
+.sheet-group[data-group="hero"] [data-block="race"] .sheet-row-name { display: none; }
+.sheet-group[data-group="hero"] [data-block="race"] .sheet-rows.is-clipped { -webkit-mask-image: none; mask-image: none; }
+.sheet-group[data-group="hero"] [data-block="race"] .sheet-row-val--text { text-align: center; font-size: 1.05rem; }
+.sheet-group[data-group="hero"] [data-block="race"] .sheet-row { align-items: center; }
+
+/* class (name + level): one compact line, as small as the name field */
+.sheet-group[data-group="hero"] [data-block="class"] .sv-dict {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.sheet-group[data-group="hero"] [data-block="class"] .sv-primary { padding: 0; border-bottom: 0; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-primary .sv-text { font-size: 1.1rem; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-key { font-size: .6rem; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-meta-val { font-size: .9rem; }
+
+/* race: its values (race, subrace...) on one centered line */
+.sheet-group[data-group="hero"] [data-block="race"] .sheet-rows {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  gap: 0 .6em;
+}
+.sheet-group[data-group="hero"] [data-block="race"] .sheet-row-val {
+  min-height: 0;
+  padding: 0;
+  border-bottom: 0;
+  font-size: 1rem;
+}
+.sheet-group[data-group="hero"] [data-block="race"] .sheet-row:not(:last-child) .sheet-row-val::after { content: " ·"; }

@@ -146,3 +146,10 @@ export function Emblems({ icons }: { icons: string[] }) {
     </div>
   );
 }
+
+/** The picture of the class chosen on the sheet (its first class), if it has one. */
+export function classArtOf(text: string): string | undefined {
+  return wordsOf(text)
+    .map((w) => artFor(w))
+    .find((src) => src?.includes("/classes/"));
+}
