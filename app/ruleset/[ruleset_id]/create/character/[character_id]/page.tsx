@@ -1554,6 +1554,9 @@ export default function CharacterCreation({
   const [stepError, setStepError] = useState<string | null>(null);
   const [forgeError, setForgeError] = useState<string | null>(null);
   const [advancing, setAdvancing] = useState(false);
+  // The last step once it was validated, with the value it was validated with:
+  // the sheet stops pointing at it, until it is changed.
+  const [doneStep, setDoneStep] = useState<{ nid: string; comp: string } | null>(null);
   const [generating, setGenerating] = useState(false);
   const [nodeErrors, setNodeErrors] = useState<Record<string, string>>({});
   // Values computed by the rules from the steps validated so far.
@@ -1704,7 +1707,12 @@ export default function CharacterCreation({
     return map;
   }, [blocks, nodes]);
 
-  const activeBlockId = currentNode ? blockOfNode[currentNode] : undefined;
+  const stepDone =
+    !!currentNode &&
+    doneStep?.nid === currentNode &&
+    doneStep.comp === JSON.stringify(nodes[currentNode]?.comp);
+  const activeBlockId =
+    currentNode && !stepDone ? blockOfNode[currentNode] : undefined;
   const componentMap = useMemo(() => nodesToComponentMap(nodes), [nodes]);
 
   // Steps of the blocks that depend on nothing (name of the player,
@@ -1936,6 +1944,7 @@ export default function CharacterCreation({
       setStepError(null);
       clearError(currentNode);
       refreshDerived(currentPath);
+      setDoneStep({ nid: currentNode, comp: JSON.stringify(nodes[currentNode]?.comp) });
       setOpenBlock(null);
     } finally {
       setAdvancing(false);
