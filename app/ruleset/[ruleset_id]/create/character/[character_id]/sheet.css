@@ -2483,3 +2483,84 @@ html[data-contrast="high"] .hero {
   text-align: left;
 }
 .sheet-block[data-block="equipment"] .sv-list li .sv-qty { order: 2; }
+
+/* ---- Modals: abilities and level ---- */
+.sheet-field-body .ts-abilities-intro,
+.sheet-field-body .ts-ability-desc,
+.sheet-field-body .ts-ability-mod i,
+.sheet-field-body .ts-ability .ts-subfield-label { color: var(--sheet-caption, #5f5043) !important; }
+.sheet-field-body .ts-ability-abbr,
+.sheet-field-body .ts-ability-mod b { color: var(--sheet-red) !important; }
+.sheet-field-body .ts-ability .ts-subfield-label { color: var(--ink) !important; }
+.sheet-field-body .ts-ability .ts-stepper-value {
+  padding: 0 !important;
+  font-family: var(--font-heading) !important;
+  font-size: 1.5rem !important;
+  font-weight: 700 !important;
+  text-align: center;
+}
+/* the abilities box is only a frame: the cards carry the look */
+.sheet-modal[data-block="abilities"] .sheet-field-body { padding: 14px; font-size: 1rem; }
+.sheet-modal[data-block="abilities"] .sheet-field-body .ts-generate { margin-bottom: 10px; }
+
+/* level: a big number to set, then what it changes */
+.sheet-modal[data-block="level"] .sheet-field-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 18px 16px 20px;
+}
+.sheet-modal[data-block="level"] .sheet-field-body .ts-generate { align-self: flex-start; }
+.sheet-modal[data-block="level"] .sheet-field-body .ts-number { align-items: center; gap: 8px; }
+.sheet-modal[data-block="level"] .sheet-field-body .ts-stepper { gap: 24px; }
+.sheet-modal[data-block="level"] .sheet-field-body .ts-icon-btn { width: 48px; min-height: 48px; border-radius: 50%; }
+.sheet-modal[data-block="level"] .sheet-field-body .ts-stepper-value {
+  width: 8rem;
+  min-height: 5.2rem;
+  padding: 0 !important;
+  border-radius: 6px !important;
+  color: var(--sheet-red) !important;
+  font-family: var(--font-heading) !important;
+  font-size: 3.4rem !important;
+  font-weight: 700 !important;
+  text-align: center;
+}
+.sheet-modal[data-block="level"] .sheet-field-body .ts-hint { font-size: .85rem; letter-spacing: .04em; }
+
+.sheet-level-notes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 12px;
+  margin: 4px 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.sheet-level-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--sheet-line);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--sheet-paper) 60%, white);
+  color: var(--sheet-caption, #5f5043);
+}
+.sheet-level-note svg { color: var(--sheet-gold); }
+.sheet-level-note b {
+  font-family: var(--font-heading);
+  font-size: .8rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--sheet-red);
+}
+.sheet-level-note span { font-size: .92rem; line-height: 1.35; }
+.sheet-modal[data-block="abilities"] .sheet-field-body { padding: 10px 12px 12px; }
+.sheet-modal[data-block="abilities"] .sheet-field-body .ts-generate { margin-bottom: 6px; }
+.sheet-modal[data-block="abilities"] .sheet-node-title { margin-bottom: 8px; }
+.sheet-field-body .ts-abilities-intro { font-size: .88rem; margin-bottom: 0; }
+.sheet-field-body .ts-ability .ts-stepper-value { font-size: 1.35rem !important; }
+.sheet-modal[data-block="level"] .sheet-field-body .ts-icon-btn,
+.sheet-modal[data-block="abilities"] .sheet-field-body .ts-icon-btn { border-color: var(--sheet-gold); background: #fffdf6; }
+.sheet-modal .sheet-field-body .ts-icon-btn:hover:not(:disabled) { border-color: var(--sheet-red); color: var(--sheet-red); }

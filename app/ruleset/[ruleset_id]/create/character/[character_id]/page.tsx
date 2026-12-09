@@ -28,7 +28,7 @@ import {
   renderDashboard,
   themeOverrides,
 } from "./dashboard";
-import { Sparkles, type LucideIcon } from "lucide-react";
+import { Award, Heart, Sparkles, type LucideIcon } from "lucide-react";
 import { DEFAULT_ICONS, ICON_LIBRARY } from "@/components/TypedSetters/choosers/icons";
 import {
   BLOCK_FAMILY,
@@ -1244,6 +1244,26 @@ function CharacterPanel({
   );
 }
 
+// what the level changes: shown under the level field
+const LEVEL_NOTES = [
+  { icon: Sparkles, title: "Class features", text: "New abilities, spells and choices unlock as your class levels up." },
+  { icon: Award, title: "Proficiency bonus", text: "Grows every few levels and applies to every skill, save and attack you are trained in." },
+  { icon: Heart, title: "Hit points", text: "Each level adds a hit die and more hit points to your maximum." },
+];
+function LevelNotes() {
+  return (
+    <ul className="sheet-level-notes">
+      {LEVEL_NOTES.map(({ icon: Icon, title, text }) => (
+        <li key={title} className="sheet-level-note">
+          <Icon size={20} aria-hidden />
+          <b>{title}</b>
+          <span>{text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function NodeForm({
   nid,
   n,
@@ -1423,6 +1443,7 @@ function BlockModal({
         ref={dialogRef}
         tabIndex={-1}
         className="sheet-modal"
+        data-block={block.id}
         role="dialog"
         aria-modal="true"
         aria-label={block.name}
@@ -1496,6 +1517,7 @@ function BlockModal({
                 components={componentsMap}
                 onChange={(comp) => setNodeComp(activeNid, comp)}
               />
+              {block.id === "level" && <LevelNotes />}
               {errors[activeNid] && (
                 <p className="sheet-field-error" role="alert">
                   {friendlyError(errors[activeNid])}

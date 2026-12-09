@@ -6,7 +6,15 @@ import { Plus, X } from "lucide-react";
 import { TypedSetter } from "./typed_setter.type";
 import { useTypes } from "./type_cache";
 import { TypeComponents } from "./utils";
-import { fieldLabel, sortFields } from "../TypedShower/field_labels";
+import {
+  abilityHint,
+  abilityModifier,
+  abilityShort,
+  fieldLabel,
+  isAbilityDict,
+  sortFields,
+} from "../TypedShower/field_labels";
+import { rangeText } from "./numbers/useNumberField";
 import { withOverrides } from "./overrides";
 import { useRulesetId } from "./ruleset_id";
 import { useTypeValidation } from "./use_type_validation";
@@ -47,35 +55,78 @@ function InterfaceDictionary({
     setter({ ...component, [name]: next });
   }
 
+  const abilities = isAbilityDict(Object.keys(fields));
+  const firstRestrictions = (Object.values(types)[0]?.restrictions ?? {}) as Record<string, unknown>;
+  const range = rangeText(
+    typeof firstRestrictions.min === "number" ? firstRestrictions.min : undefined,
+    typeof firstRestrictions.max === "number" ? firstRestrictions.max : undefined,
+  );
+
   return (
-    <div className={restrictions.display === "grid" ? "ts-dict ts-dict--grid" : "ts-dict"}>
+    <div
+      className={
+        abilities
+          ? "ts-dict ts-dict--abilities"
+          : restrictions.display === "grid"
+            ? "ts-dict ts-dict--grid"
+            : "ts-dict"
+      }
+    >
       {loading && <p className="ts-note">loading…</p>}
       {error && (
         <p className="ts-note ts-note--error" role="alert">
           {error}
         </p>
       )}
+      {abilities && (
+        <p className="ts-abilities-intro">
+          {range ? `${range}. ` : ""}10 is average. The modifier is what gets added to checks, saving throws and attacks.
+        </p>
+      )}
       {sortFields(Object.keys(fields).map((field) => ({ field }))).map(({ field }) => {
         const fieldType = types[field];
         if (!fieldType) return null;
-        const sub = withOverrides({ ...fieldType, name: field }, restrictions, field);
+        const base = withOverrides({ ...fieldType, name: field }, restrictions, field);
+        // the abilities are set with a stepper, whatever the type says
+        const sub = abilities ? { ...base, restrictions: { ...base.restrictions, display: "stepper" } } : base;
         const Component = TypeComponents[sub.base];
         // a label is useless on a dictionary of one field or on a big carousel,
         // which carries the name of the choice itself
         const labelled = Object.keys(fields).length > 1 && sub.restrictions?.display !== "slides";
+        const input = Component ? (
+          <Component
+            component={{ [field]: value[field] }}
+            setter={(data: Record<string, unknown>) => setField(field, data[field])}
+            type_interface={sub}
+            components={components}
+          />
+        ) : (
+          <p className="ts-note">Unsupported type: {String(sub.base)}</p>
+        );
+        if (abilities) {
+          return (
+            <div key={field} className="ts-subfield ts-ability">
+              <div className="ts-ability-top">
+                <span className="ts-ability-abbr" aria-hidden>
+                  {abilityShort(field)}
+                </span>
+                <span className="ts-subfield-label">{fieldLabel(field)}</span>
+              </div>
+              <p className="ts-ability-desc">{abilityHint(field)}</p>
+              <div className="ts-ability-foot">
+                {input}
+                <span className="ts-ability-mod" aria-label={`${fieldLabel(field)} modifier`}>
+                  <b>{abilityModifier(value[field])}</b>
+                  <i>Modifier</i>
+                </span>
+              </div>
+            </div>
+          );
+        }
         return (
           <div key={field} className="ts-subfield">
             {labelled && <span className="ts-subfield-label">{fieldLabel(field)}</span>}
-            {Component ? (
-              <Component
-                component={{ [field]: value[field] }}
-                setter={(data: Record<string, unknown>) => setField(field, data[field])}
-                type_interface={sub}
-                components={components}
-              />
-            ) : (
-              <p className="ts-note">Unsupported type: {String(sub.base)}</p>
-            )}
+            {input}
           </div>
         );
       })}
