@@ -1963,4 +1963,79 @@ html[data-contrast="high"] .hero {
 .sheet-kv-item.is-none .sheet-kv-val { opacity: .55; }
 
 /* skills: the list is never cut; any spare height is shared above and below it */
-.sheet-block[data-block="skills"] .sheet-rows { align-content: center; }
+
+
+/* computed values (armor class, hit dice...) are as big and as centred as the filled ones */
+.sheet-block[data-family="shield"].sheet-unlock .sheet-display { overflow: visible; -webkit-mask-image: none; mask-image: none; }
+.sheet-block[data-family="shield"].sheet-unlock .sv-number { font-size: clamp(1.6rem, 70cqh, 2.6rem); }
+.sheet-block[data-family="vital"].sheet-unlock .sv-text {
+  font-family: var(--font-heading);
+  font-size: clamp(1.4rem, 55cqh, 2.6rem);
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* the shield keeps room for its number whatever the height of the sheet */
+.sheet-block[data-family="shield"].sheet-unlock { padding-bottom: 18%; }
+.sheet-block[data-family="shield"].sheet-unlock .sheet-display { min-height: 2.2rem; }
+.sheet-block[data-family="vital"].sheet-unlock .sv-text { text-transform: none; font-variant: normal; font-feature-settings: "smcp" 0, "c2sc" 0; }
+
+/* skills: the lines share the height of the block, so there is no empty band */
+.sheet-block[data-block="skills"] .sheet-rows { display: flex; flex-direction: column; }
+.sheet-block[data-block="skills"] .sheet-row { flex: 1 1 auto; min-height: 0; }
+.sheet-block[data-block="skills"] .sheet-row-val--kv { display: flex; flex: 1 1 auto; }
+.sheet-block[data-block="skills"] .sheet-kv { flex: 1 1 auto; }
+@container (min-width: 16rem) {
+  .sheet-block[data-block="skills"] .sheet-kv {
+    grid-template-rows: repeat(var(--kv-rows), minmax(min-content, 1fr));
+  }
+}
+
+/* armor class has the same medal as initiative and speed */
+
+/* race: its title is centred like the other identity fields, without the 1/1 counter */
+.sheet-group[data-group="hero"] [data-block="race"] .sheet-block-head { justify-content: center; }
+.sheet-group[data-group="hero"] [data-block="race"] .sheet-block-text { flex: 0 1 auto; }
+.sheet-group[data-group="hero"] [data-block="race"] .sheet-block-count { display: none; }
+
+/* class: the name, with its level in a small gold pill beside it, both centred */
+.sheet-group[data-group="hero"] [data-block="class"] .sheet-display { place-items: center; text-align: center; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-dict {
+  width: 100%;
+  justify-content: center;
+  align-items: center;
+  gap: 2px 8px;
+}
+.sheet-group[data-group="hero"] [data-block="class"] .sv-primary .sv-text { font-size: 1.25rem; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-secondary { display: inline-flex; justify-content: center; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-meta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .4em;
+  padding: 0 .7em;
+  border: 1px solid var(--sheet-gold);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sheet-paper) 70%, white);
+}
+.sheet-group[data-group="hero"] [data-block="class"] .sv-meta-val {
+  font-family: var(--font-heading);
+  font-size: .95rem;
+  font-weight: 700;
+}
+
+/* inspiration looks like the other ribbons (proficiency bonus, passive wisdom): solid frame, same paper */
+.sheet-block--optional[data-block="inspiration"]:not(.sheet-block--locked) {
+  border-style: solid;
+  background: var(--sheet-paper);
+}
+.sheet-block--optional[data-block="inspiration"] .sheet-block-title { opacity: 1; }
+
+/* the counter (1/1) of a block with its title on top stays clear of the seal */
+.sheet-block[data-family="ledger"]:has(> .sheet-seal) .sheet-block-count { margin-right: 24px; }
+
+/* modals: the Générer button above the field needs a little room: the fields sit closer to the button below */
+.sheet-modal .sheet-field { margin-bottom: 8px; }
+
+/* ribbons (inspiration, proficiency bonus, passive wisdom): the title is centred on the seal, no margin under it */
+.sheet-block[data-family="ribbon"].sheet-unlock .sheet-block-head { margin: 0; align-self: center; }

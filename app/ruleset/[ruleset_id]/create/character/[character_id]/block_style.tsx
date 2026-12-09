@@ -64,7 +64,7 @@ export const BLOCK_FAMILY: Record<string, string> = {
   alignment: "field",
   xp: "field",
   abilities: "stats",
-  armor: "shield",
+  armor: "medal",
   initiative: "medal",
   speed: "medal",
   inspiration: "ribbon",

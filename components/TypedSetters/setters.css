@@ -363,16 +363,15 @@
 /* Big carousel: one choice per slide */
 .ts-slides {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 10px;
   min-width: 0;
 }
-.ts-slides .ts-arrow { align-self: center; }
 .ts-slide {
   min-width: 0;
   position: relative;
-  height: clamp(22rem, calc(80vh - 14rem), 46rem);
+  height: clamp(22rem, calc(80vh - 14rem - var(--ts-gen, 0rem)), 46rem);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -380,6 +379,8 @@
   border-radius: 3px;
   background: color-mix(in srgb, var(--ts-accent) 4%, var(--ts-paper));
   scrollbar-width: thin;
+  touch-action: pan-y;
+  overscroll-behavior-x: contain;
   animation: ts-slide-in-next .3s ease both;
 }
 .ts-slide--prev { animation-name: ts-slide-in-prev; }
@@ -388,7 +389,9 @@
 .ts-slide-foot {
   flex: none;
   display: flex;
+  align-items: center;
   justify-content: center;
+  gap: 16px;
   padding: 6px 20px 8px;
   border-top: 1px solid var(--ts-line);
   background: color-mix(in srgb, var(--ts-accent) 4%, var(--ts-paper));
@@ -433,6 +436,7 @@
   cursor: pointer;
   transition: filter .15s;
 }
+.ts-slide-foot .ts-arrow { width: 38px; height: 38px; }
 .ts-slide-choose:hover { filter: brightness(1.12); }
 .ts-slide-choose:focus-visible { outline: 3px solid var(--ts-accent); outline-offset: 2px; }
 .ts-slide-choose[aria-pressed="true"] {
@@ -441,7 +445,7 @@
   cursor: default;
 }
 .ts-slides-dots {
-  grid-column: 2;
+  grid-column: 1;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -460,8 +464,7 @@
 .ts-dot--chosen { box-shadow: 0 0 0 2px var(--ts-paper), 0 0 0 3px var(--ts-accent); }
 .ts-dot:focus-visible { outline: 3px solid var(--ts-accent); outline-offset: 2px; }
 @media (max-width: 640px) {
-  .ts-slides { grid-template-columns: 36px minmax(0, 1fr) 36px; gap: 4px; }
-  .ts-slides .ts-arrow { width: 36px; height: 36px; }
+  .ts-slide-foot .ts-arrow { width: 36px; height: 36px; }
   .ts-slide .ts-detail--art { grid-template-columns: 1fr; }
 }
 
@@ -471,8 +474,10 @@
 /* the strip of steps (race then subrace...) takes room above the slides: kept slim */
 .sheet-modal:has(.ts-slides) .sheet-tabstrip { padding-block: 8px; }
 .sheet-modal:has(.ts-slides) .sheet-tab { min-height: 34px; padding-block: 4px; }
-.sheet-modal:has(.ts-slides):has(.sheet-tabstrip) .ts-slide { height: clamp(18rem, calc(80vh - 16.5rem), 46rem); }
-.sheet-modal:has(.ts-slides):has(.ts-stepper) .ts-slide { height: clamp(20rem, calc(80vh - 19.2rem), 46rem); }
+.sheet-modal:has(.ts-slides):has(.sheet-tabstrip) .ts-slide { height: clamp(18rem, calc(80vh - 16.5rem - var(--ts-gen, 0rem)), 46rem); }
+.sheet-modal:has(.ts-slides):has(.ts-stepper) .ts-slide { height: clamp(20rem, calc(80vh - 19.2rem - var(--ts-gen, 0rem)), 46rem); }
+/* the Générer button above the slides takes room: the slide gives it back */
+.sheet-modal:has(.ts-slides):has(.ts-generate) { --ts-gen: 2.7rem; }
 .ts-slide .ts-detail-fact dd { font-size: .9rem; line-height: 1.25; }
 .sheet-modal:has(.ts-slides) .sheet-advance { bottom: 8px; margin-bottom: 8px; }
 .sheet-modal:has(.ts-slides) .sheet-modal-body > section { padding-top: 14px; }

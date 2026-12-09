@@ -1,5 +1,5 @@
 "use client";
-import { useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from "react";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import OptionDetail from "./OptionDetail";
 import { sameValue, type ChooserProps } from "./types";
@@ -38,6 +38,29 @@ export default function SlideChooser({ options, value, onChange, label }: Choose
 
   const isChosen = index === chosen;
 
+  // swipe: a finger (or a pen) dragged sideways, or two fingers on a trackpad
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const wheelLock = useRef(0);
+  const onPointerDown = (e: PointerEvent) => {
+    if (e.pointerType === "mouse") return;
+    touch.current = { x: e.clientX, y: e.clientY };
+  };
+  const onPointerUp = (e: PointerEvent) => {
+    const start = touch.current;
+    touch.current = null;
+    if (!start || count < 2) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(index + (dx < 0 ? 1 : -1));
+  };
+  const onWheel = (e: WheelEvent) => {
+    if (count < 2 || Math.abs(e.deltaX) < 30 || Math.abs(e.deltaX) < Math.abs(e.deltaY) * 1.5) return;
+    const now = Date.now();
+    if (now < wheelLock.current) return;
+    wheelLock.current = now + 450;
+    go(index + (e.deltaX > 0 ? 1 : -1));
+  };
+
   return (
     <div
       className="ts-slides"
@@ -46,27 +69,30 @@ export default function SlideChooser({ options, value, onChange, label }: Choose
       aria-label={label}
       onKeyDown={onKeyDown}
     >
-      <button
-        type="button"
-        className="ts-arrow"
-        onClick={() => go(index - 1)}
-        disabled={count < 2}
-        aria-label="Previous"
-      >
-        <ChevronLeft aria-hidden />
-      </button>
-
       <div
         key={option.key}
         className={`ts-slide ts-slide--${direction > 0 ? "next" : "prev"}${isChosen ? " ts-slide--chosen" : ""}`}
         role="group"
         aria-roledescription="slide"
         aria-label={`${index + 1} / ${count} : ${option.label}`}
+        onPointerDown={onPointerDown}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => (touch.current = null)}
+        onWheel={onWheel}
       >
         <div className="ts-slide-body">
           <OptionDetail option={option} />
         </div>
         <div className="ts-slide-foot">
+          <button
+            type="button"
+            className="ts-arrow"
+            onClick={() => go(index - 1)}
+            disabled={count < 2}
+            aria-label="Previous"
+          >
+            <ChevronLeft aria-hidden />
+          </button>
           <button
             type="button"
             className="ts-slide-choose"
@@ -81,18 +107,17 @@ export default function SlideChooser({ options, value, onChange, label }: Choose
               "Choose"
             )}
           </button>
+          <button
+            type="button"
+            className="ts-arrow"
+            onClick={() => go(index + 1)}
+            disabled={count < 2}
+            aria-label="Next"
+          >
+            <ChevronRight aria-hidden />
+          </button>
         </div>
       </div>
-
-      <button
-        type="button"
-        className="ts-arrow"
-        onClick={() => go(index + 1)}
-        disabled={count < 2}
-        aria-label="Next"
-      >
-        <ChevronRight aria-hidden />
-      </button>
 
       <div className="ts-slides-dots" role="group" aria-label="Go to">
         {options.map((o, i) => (

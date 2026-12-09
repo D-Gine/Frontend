@@ -656,8 +656,18 @@ function BlockCard({
     derivedRows.length > 0 &&
     derivedRows.every((r) => r === modifierRow || r === scoreRow) &&
     block.variant !== "bar";
+  // one computed number or short text (armor class, initiative, speed...): shown like a
+  // filled value, big and centred, not as a row
+  const lone = loaded.length === 0 && derivedRows.length === 1 ? derivedRows[0] : undefined;
+  const loneDisplay =
+    !!lone &&
+    !MODIFIER_BLOCKS.includes(block.id) &&
+    block.variant !== "bar" &&
+    (typeof lone.value === "number" || (typeof lone.value === "string" && lone.value.length <= 24));
   const display =
     statsCard ||
+    loneDisplay ||
+    zero ||
     (onlyNode && (single || isStatNode(loaded[0].node)) && block.variant !== "bar");
   const complete = loaded.length > 0 && filled === loaded.length && errors.length === 0;
   // skills, saving throws: the modifiers say it all (colors show what is mastered), the
@@ -743,6 +753,8 @@ function BlockCard({
                   value={scoreRow?.value ?? statNode.comp[valueKey(nodeType(statNode)!)]}
                   modifiers={modifierRow?.value}
                 />
+              ) : loneDisplay && lone ? (
+                <CardValue t={lone.type} value={lone.value} />
               ) : (
                 <CardNodeValue n={loaded[0].node} />
               )}
