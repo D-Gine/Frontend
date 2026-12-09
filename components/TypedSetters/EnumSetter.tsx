@@ -2,7 +2,9 @@
 
 import { useEffect } from "react";
 import { getChooser } from "./choosers";
-import { resolveIcon } from "./choosers/icons";
+import Grimoire from "./choosers/Grimoire";
+import OptionDetail from "./choosers/OptionDetail";
+import { artFor, resolveIcon } from "./choosers/icons";
 import { sameValue, toOption } from "./choosers/types";
 import { resolveDependency, takenElsewhere } from "./dependent_choices";
 import { useEnumOptions } from "./enum_options";
@@ -65,7 +67,18 @@ export default function EnumSetter({
     return !exclude.includes(option.key);
   });
 
-  const Chooser = getChooser(restrictions.display);
+  // The carousel is for choices that all have an illustration (classes, races, backgrounds),
+  // whether the sheet asks for it or not; the others (the subraces) are tiles, or a
+  // grimoire when the list is long.
+  const asked: unknown = restrictions.display;
+  const illustrated = choices.length > 0 && choices.every((option) => artFor(option.label));
+  const display: unknown =
+    asked === "slides" && !illustrated
+      ? "cards"
+      : (asked ?? (illustrated ? "slides" : choices.length > 12 ? "grimoire" : "cards"));
+  const grimoire = display === "grimoire";
+  const Chooser = getChooser(display);
+  const picked = invalid ? undefined : choices.find((option) => sameValue(option, value));
 
   return (
     <div className="ts-field">
@@ -75,16 +88,27 @@ export default function EnumSetter({
         onGenerated={(next) => setter({ ...component, [name]: next })}
       />
       {choices.length > 0 ? (
-        <Chooser
-          options={choices}
-          value={invalid ? undefined : value}
-          onChange={(next) => setter({ ...component, [name]: next })}
-          label={name}
-        />
+        grimoire ? (
+          <Grimoire
+            options={choices}
+            selected={picked ? [picked.value] : []}
+            count={1}
+            title={name}
+            onChange={(values) => setter({ ...component, [name]: values[0] })}
+          />
+        ) : (
+          <Chooser
+            options={choices}
+            value={invalid ? undefined : value}
+            onChange={(next) => setter({ ...component, [name]: next })}
+            label={name}
+          />
+        )
       ) : (
-        !loading && !error && <p className="ts-note">Aucune option disponible</p>
+        !loading && !error && <p className="ts-note">No option available</p>
       )}
-      {loading && <p className="ts-note">chargement…</p>}
+      {picked && display !== "slides" && !grimoire && <OptionDetail option={picked} />}
+      {loading && <p className="ts-note">loading…</p>}
       {error && (
         <p className="ts-note ts-note--error" role="alert">
           {error}
@@ -92,7 +116,7 @@ export default function EnumSetter({
       )}
       {byTags && !rulesetId && (
         <p className="ts-note ts-note--error" role="alert">
-          Ruleset introuvable dans l'URL : les options ne peuvent pas être chargées.
+          Ruleset not found in the URL: the options cannot be loaded.
         </p>
       )}
       {validationError && (

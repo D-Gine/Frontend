@@ -6,7 +6,7 @@ import { clamp } from "@/app/utils/clamp";
 const asNumber = (v: unknown) => (typeof v === "number" ? v : undefined);
 
 export function rangeText(min?: number, max?: number) {
-  if (min !== undefined && max !== undefined) return `Entre ${min} et ${max}`;
+  if (min !== undefined && max !== undefined) return `Between ${min} and ${max}`;
   if (min !== undefined) return `Minimum ${min}`;
   if (max !== undefined) return `Maximum ${max}`;
   return "";

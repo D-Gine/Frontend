@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useParams } from "next/navigation";
 import { X } from "lucide-react";
 import { getListLayout } from "./lists";
+import EnumGrimoire from "./lists/EnumGrimoire";
 import { TypedSetter } from "./typed_setter.type";
 import { useTypes } from "./type_cache";
 import { TypeComponents } from "./utils";
@@ -50,31 +51,33 @@ export default function ListSetter({
   const items = Array.from({ length: count }, (_, i) => current[i]);
 
   const dependentCount = dependency?.count;
+  const dependentMax = dependency?.max;
   useEffect(() => {
-    if (dependentCount !== undefined && current.length > dependentCount) {
-      setter({ ...component, [name]: current.slice(0, dependentCount) });
+    const limit = dependentCount ?? dependentMax;
+    if (limit !== undefined && current.length > limit) {
+      setter({ ...component, [name]: current.slice(0, limit) });
     }
-  }, [dependentCount, current.length]);
+  }, [dependentCount, dependentMax, current.length]);
 
   if (fixed === 0) {
-    return <p className="ts-note">Rien à choisir ici.</p>;
+    return <p className="ts-note">Nothing to choose here.</p>;
   }
 
   if (dependency?.waiting) {
-    return <p className="ts-note">Choisis d'abord l'étape dont dépend cette liste.</p>;
+    return <p className="ts-note">Fill in the step this list depends on first.</p>;
   }
 
   if (!nested) {
     return (
       <p className="ts-note">
-        {error ?? (loading ? "chargement…" : "Type des éléments inconnu")}
+        {error ?? (loading ? "loading…" : "Unknown item type")}
       </p>
     );
   }
 
   const Component = TypeComponents[nested.base];
   if (!Component) {
-    return <p className="ts-note">Type non supporté : {String(nested.base)}</p>;
+    return <p className="ts-note">Unsupported type: {String(nested.base)}</p>;
   }
   const itemName = nested.name ?? nested.base;
 
@@ -96,12 +99,29 @@ export default function ListSetter({
       ...taken,
       ...(restrictions.unique ? items.flatMap((v, i) => (i === index ? [] : asValues(v))) : []),
     ];
+    // dictionary entries that must differ on a field (e.g. two lines cannot
+    // pick the same class): the field of the others is excluded from this one
+    const uniqueBy: string | undefined =
+      typeof restrictions.unique_by === "string" ? restrictions.unique_by : undefined;
+    const takenByOthers = uniqueBy
+      ? items.flatMap((v, i) =>
+          i === index ? [] : asValues((v as Record<string, unknown> | undefined)?.[uniqueBy]),
+        )
+      : [];
+    const fieldOverrides = itemInterface.restrictions?.fields as Record<string, object> | undefined;
     const slotInterface: typeof itemInterface = {
       ...itemInterface,
       restrictions: {
         ...itemInterface.restrictions,
         ...(dependency?.from && { only: dependency.from }),
         ...(exclude.length > 0 && { exclude }),
+        ...(uniqueBy &&
+          takenByOthers.length > 0 && {
+            fields: {
+              ...fieldOverrides,
+              [uniqueBy]: { ...fieldOverrides?.[uniqueBy], exclude: takenByOthers },
+            },
+          }),
       },
     };
     const removeAt = (idx: number) => {
@@ -149,7 +169,7 @@ export default function ListSetter({
           type="button"
           onClick={() => setter({ ...component, [name]: [...items, undefined] })}
         >
-          + Ajouter
+          + Add
         </button>
       </div>
     ) : null;
@@ -160,20 +180,46 @@ export default function ListSetter({
     </p>
   );
 
-  // if (count === 1) {
-  //   return (
-  //     <>
-  //       <GenerateButton
-  //         typeId={type_interface.type_id}
-  //         components={components}
-  //         onGenerated={(value) => setter({ ...component, [name]: value })}
-  //       />
-  //       {renderItem(items[0], 0)}
-  //       {controls}
-  //       {error_text}
-  //     </>
-  //   );
-  // }
+  // several values of an enum: a grimoire (search, filters, details) rather than
+  // a stack of drop-downs, unless the sheet asks for another layout
+  const isEnumItem = nested.base === "enum" || nested.base === "enum_tag";
+  const asGrimoire =
+    isEnumItem && !variable && count >= 2 && restrictions.display !== "stack" && restrictions.display !== "grid";
+  if (asGrimoire) {
+    const itemRestrictions = (itemInterface.restrictions ?? {}) as Record<string, unknown>;
+    const only = Array.isArray(itemRestrictions.only)
+      ? (itemRestrictions.only as string[])
+      : dependency?.from;
+    const exclude = [
+      ...taken,
+      ...(Array.isArray(itemRestrictions.exclude) ? (itemRestrictions.exclude as string[]) : []),
+      ...takenElsewhere(itemRestrictions, components),
+    ];
+    return (
+      <>
+        <EnumGrimoire
+          itemInterface={itemInterface as never}
+          items={items}
+          count={count}
+          title={name}
+          only={only}
+          exclude={exclude}
+          onChange={(next) => setter({ ...component, [name]: next })}
+        />
+        {error_text}
+      </>
+    );
+  }
+
+  if (count === 1) {
+    return (
+      <>
+        {renderItem(items[0], 0)}
+        {controls}
+        {error_text}
+      </>
+    );
+  }
 
   const Layout = getListLayout(restrictions.display);
   return (

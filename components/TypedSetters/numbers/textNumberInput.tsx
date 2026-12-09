@@ -32,7 +32,7 @@ export default function TextNumberInput({ field, label }: NumberInputProps) {
       />
       {hint && (
         <p id={hintId} className={outOfRange ? "ts-hint ts-hint--warn" : "ts-hint"}>
-          {outOfRange ? `${hint} : la valeur sera corrigée` : hint}
+          {outOfRange ? `${hint} : the value will be corrected` : hint}
         </p>
       )}
     </div>
