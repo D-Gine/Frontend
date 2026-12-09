@@ -35,3 +35,8 @@ export function sameValue(option: Option, value: unknown) {
   if (value === undefined || value === null || value === "") return false;
   return toOption(value).key === option.key;
 }
+// Spells are stored as "3 · Fireball" so that they sort by level: the level is
+// shown on its own, the title keeps only the name.
+export function cleanLabel(label: string) {
+  return label.replace(/^\d+ · /, "");
+}

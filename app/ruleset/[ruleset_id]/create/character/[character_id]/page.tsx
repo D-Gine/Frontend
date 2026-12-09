@@ -1,16 +1,18 @@
 "use client";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { TypeComponents } from "@/components/TypedSetters/utils";
 import { ValueText } from "@/components/TypedShower/ValueText";
+import { fieldLabel as abilityLabel, sortFields } from "@/components/TypedShower/field_labels";
 import { useTypes } from "@/components/TypedSetters/type_cache";
 import { useRulesetId } from "@/components/TypedSetters/ruleset_id";
 import { resolveDependency } from "@/components/TypedSetters/dependent_choices";
 import { SubmitError, submitCharacter } from "./submit";
+import { friendlyError } from "./friendly_errors";
 import { type as TypeShape } from "@/components/TypedSetters/typed_setter.type";
 import { node, nodeList, adaptNode, getNodeValue, nodesToComponentMap } from "./node_type";
-import { Derived, previewDerived } from "./preview";
+import { Derived, previewDerived, readDerived } from "./preview";
 import { FIELD_DEFAULTS, fieldSuggestions } from "./field_defaults";
 import { validateNode } from "./validate_node";
 import { getNextNode } from "./get_next_node";
@@ -51,14 +53,14 @@ type ComponentMap = ReturnType<typeof nodesToComponentMap>;
 const NUMBER_TYPES = new Set(["number", "int", "integer", "float"]);
 
 const FIELD_LABELS: Record<string, string> = {
-  level: "Niveau",
-  class: "Classe",
-  subclass: "Sous-classe",
+  level: "Level",
+  class: "Class",
+  subclass: "Subclass",
   race: "Race",
-  subrace: "Sous-race",
+  subrace: "Subrace",
 };
 
-const fieldLabel = (key: string) => FIELD_LABELS[key.toLowerCase()] ?? key;
+const fieldLabel = (key: string) => FIELD_LABELS[key.toLowerCase()] ?? abilityLabel(key);
 
 const valueKey = (t: TypeLike) => t.name ?? t.base ?? "Value";
 
@@ -163,7 +165,7 @@ function PlainValue({ t, value, stacked }: { t: TypeLike; value: unknown; stacke
       type={t.base ?? "string"}
       metadata={t.restrictions}
       options={t.options}
-      item={t.item}
+      item={t.item as TypeShape | undefined}
       value={value}
     />
   );
@@ -203,7 +205,24 @@ function isStatValue(base: string | undefined, value: unknown) {
   return filled.length >= 2 && filled.every((v) => typeof v === "number");
 }
 
-function CardStats({ t, value }: { t: TypeLike; value: unknown }) {
+const modifierText = (m: unknown) => (typeof m === "number" ? (m > 0 ? `+${m}` : String(m)) : null);
+
+// `modifiers` (ability -> modifier) is written small under each score.
+function CardStats({
+  t,
+  value,
+  modifiers,
+}: {
+  t: TypeLike;
+  value: unknown;
+  modifiers?: unknown;
+}) {
+  const mods =
+    modifiers && typeof modifiers === "object"
+      ? Object.fromEntries(
+          Object.entries(modifiers as Record<string, unknown>).map(([k, v]) => [k.toLowerCase(), v]),
+        )
+      : {};
   const list = Array.isArray(value) ? value : [];
   const dict =
     value && typeof value === "object" && !Array.isArray(value)
@@ -216,17 +235,21 @@ function CardStats({ t, value }: { t: TypeLike; value: unknown }) {
       : iface && typeof iface === "object"
         ? Object.keys(iface)
         : Object.keys(dict);
+  // the six abilities come in the order of the sheet
+  if (t.base !== "list") keys.splice(0, keys.length, ...sortFields(keys.map((field) => ({ field }))).map((f) => f.field));
 
   return (
     <ul className="sv-stats">
       {keys.map((key, i) => {
         const score = t.base === "list" ? list[i] : dict[key];
+        const mod = hasValue(score) ? modifierText(mods[key.toLowerCase()]) : null;
         return (
           <li key={key} className="sv-stat">
             <span className="sv-stat-label">{fieldLabel(key)}</span>
             <span className={hasValue(score) ? "sv-stat-score" : "sv-stat-score sv-stat-score--empty"}>
               {hasValue(score) ? String(score) : "—"}
             </span>
+            {mod !== null && <span className="sv-stat-mod">{mod}</span>}
           </li>
         );
       })}
@@ -306,7 +329,9 @@ function isStatNode(n: node) {
 
 function isCollection(n: node): boolean {
   const base = n.component_types?.[0]?.base;
-  return base === "dictionary" || base === "list";
+  if (base === "dictionary" || base === "list") return true;
+  // a step with several types holds its values as an object or a list
+  return Object.values(n.comp ?? {}).some((v) => v !== null && typeof v === "object");
 }
 
 function hasValue(v: unknown): boolean {
@@ -336,7 +361,7 @@ function incompleteReason(n: node, components: ComponentMap): string | null {
     const value = n.comp[valueKey(t)];
     const filled = Array.isArray(value) ? value.filter(hasValue).length : 0;
     if (filled < required) {
-      return `${required} choix attendus, ${filled} rempli${filled > 1 ? "s" : ""}.`;
+      return `${required} choice${required > 1 ? "s" : ""} expected, ${filled} filled.`;
     }
   }
   return null;
@@ -388,6 +413,35 @@ function getDerivedRows(block: Block, derived: Derived) {
   });
 }
 
+/** Each locked block gets its own arrangement of vines, stable for a given block. */
+function vineVariant(id: string): number {
+  let h = 5381;
+  for (let i = 0; i < id.length; i++) h = (h * 33 + id.charCodeAt(i)) >>> 0;
+  return h % 6;
+}
+
+/** True when the content of the element is taller than the element (it is cut off). */
+function useClipped<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [clipped, setClipped] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => setClipped(el.scrollHeight > el.clientHeight + 10);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    return () => observer.disconnect();
+  });
+  return [ref, clipped] as const;
+}
+
+/** Blocks that no step feeds: they show 0 (nothing is filled at the creation). */
+const ZERO_BLOCK_IDS = ["death_saves"];
+
+/** The block whose text is the name of the character (required to forge). */
+const NAME_BLOCK_ID = "player";
+
 function BlockCard({
   block,
   nodes,
@@ -405,26 +459,67 @@ function BlockCard({
 }) {
   const loaded = getBlockNodes(block, nodes);
   const derivedRows = getDerivedRows(block, derived);
-  const unlocked = loaded.length > 0 || derivedRows.length > 0;
+  const zero = loaded.length === 0 && derivedRows.length === 0 && ZERO_BLOCK_IDS.includes(block.id);
+  const unlocked = loaded.length > 0 || derivedRows.length > 0 || zero;
+  const [contentRef, clipped] = useClipped<HTMLElement>();
+
+  // When a block unlocks while the page is open, its vines fall away.
+  const wasUnlocked = useRef(unlocked);
+  const [releasing, setReleasing] = useState(false);
+  useEffect(() => {
+    if (unlocked && !wasUnlocked.current) {
+      wasUnlocked.current = true;
+      setReleasing(true);
+      const timer = setTimeout(() => setReleasing(false), 1300);
+      return () => clearTimeout(timer);
+    }
+    wasUnlocked.current = unlocked;
+  }, [unlocked]);
 
   const filled = loaded.filter(({ node: n }) => isFilled(n)).length;
   const single =
     block.components.length === 1 && loaded.length + derivedRows.length === 1;
   const onlyNode = loaded.length === 1 && derivedRows.length === 0;
+  // Base stats with the values the rules computed from them (scores with the
+  // bonuses of the race, modifiers): shown as one card, the modifier small
+  // under each score.
+  const statNode = loaded.length === 1 && isStatNode(loaded[0].node) ? loaded[0].node : undefined;
+  const modifierRow = derivedRows.find((r) => /modif/i.test(r.name));
+  const scoreRow = derivedRows.find((r) => r !== modifierRow && isStatValue(r.type.base, r.value));
+  const statsCard =
+    !!statNode &&
+    derivedRows.length > 0 &&
+    derivedRows.every((r) => r === modifierRow || r === scoreRow) &&
+    block.variant !== "bar";
   const display =
-    onlyNode && (single || isStatNode(loaded[0].node)) && block.variant !== "bar";
+    statsCard ||
+    (onlyNode && (single || isStatNode(loaded[0].node)) && block.variant !== "bar");
+  const complete = loaded.length > 0 && filled === loaded.length && errors.length === 0;
+
+  const vines = (extra?: string) => (
+    <span
+      className={cx("sheet-bonds", `sheet-bonds--v${vineVariant(block.id)}`, extra)}
+      aria-hidden
+    >
+      {["top", "left", "right", "h1", "h2", "h3", "h4", "h5", "r1", "r2"].map((part) => (
+        <span key={part} className={`sheet-vine sheet-vine--${part}`} />
+      ))}
+    </span>
+  );
 
   return (
     <article
       className={cx(
         "sheet-panel sheet-block",
         block.variant && `sheet-block--${block.variant}`,
-        block.optional && "sheet-block--optional",
+        block.optional && block.id !== NAME_BLOCK_ID && "sheet-block--optional",
         unlocked ? "sheet-unlock" : "sheet-block--locked",
+        releasing && "sheet-block--releasing",
         active && "sheet-active",
         display && "sheet-block--display",
         errors.length > 0 && "sheet-block--error",
       )}
+      title={unlocked && block.description ? block.description : undefined}
     >
       <div className="sheet-block-head">
         <Logo src={block.logo} />
@@ -441,6 +536,16 @@ function BlockCard({
         )}
       </div>
 
+      {complete && (
+        <span className="sheet-seal" title="Step completed">
+          <svg viewBox="0 0 24 24" aria-hidden>
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+          </svg>
+          <span className="sr-only">Step completed</span>
+        </span>
+      )}
+      {unlocked && releasing && vines("sheet-bonds--falling")}
+
       {errors.length > 0 && (
         <span className="sheet-block-error" title={errors.join("\n")}>
           <span aria-hidden>!</span>
@@ -450,12 +555,24 @@ function BlockCard({
 
       {unlocked ? (
         <>
-          {display ? (
+          {zero ? (
             <div className="sheet-display">
-              <CardNodeValue n={loaded[0].node} />
+              <span className="sv-number">0</span>
+            </div>
+          ) : display ? (
+            <div ref={contentRef as React.RefObject<HTMLDivElement>} className={cx("sheet-display", clipped && "is-clipped")}>
+              {statsCard && statNode ? (
+                <CardStats
+                  t={nodeType(statNode)!}
+                  value={scoreRow?.value ?? statNode.comp[valueKey(nodeType(statNode)!)]}
+                  modifiers={modifierRow?.value}
+                />
+              ) : (
+                <CardNodeValue n={loaded[0].node} />
+              )}
             </div>
           ) : (
-            <ul className="sheet-rows">
+            <ul ref={contentRef as React.RefObject<HTMLUListElement>} className={cx("sheet-rows", clipped && "is-clipped")}>
               {loaded.map(({ nid, node: n }) => (
                 <li key={nid} className="sheet-row">
                   {!single && <span className="sheet-row-name">{n.name}</span>}
@@ -497,7 +614,7 @@ function BlockCard({
         </>
       ) : (
         <>
-          <span className="sheet-seal" aria-hidden />
+          {vines()}
           <span className="sr-only">Locked</span>
         </>
       )}
@@ -538,11 +655,11 @@ function scoreOf(v: unknown): unknown {
 }
 
 const BADGES = [
-  { id: "proficiency", label: "Maîtrise" },
-  { id: "hp", label: "PV" },
-  { id: "armor", label: "CA" },
+  { id: "proficiency", label: "Proficiency" },
+  { id: "hp", label: "HP" },
+  { id: "armor", label: "AC" },
   { id: "initiative", label: "Init." },
-  { id: "speed", label: "Vitesse" },
+  { id: "speed", label: "Speed" },
 ];
 
 function readStats(values: unknown[]): Record<string, unknown> {
@@ -633,9 +750,15 @@ function CharacterPanel({
   const klass = rowsOf(byId.get("class"))[0];
   const abilities = byId.get("abilities");
   const statRows = rowsOf(abilities);
+  // the scores with the bonuses of the race come first, then the ones typed
+  // (the modifiers are not scores)
   const stats = readStats([
+    ...(abilities
+      ? getDerivedRows(abilities, derived)
+          .filter((row) => !/modif/i.test(row.name))
+          .map((row) => row.value)
+      : []),
     ...statRows.map(({ node: n }) => nodeRawValue(n)),
-    ...(abilities ? getDerivedRows(abilities, derived).map((row) => row.value) : []),
   ]);
   const hasStats = Object.keys(stats).length > 0;
 
@@ -671,15 +794,15 @@ function CharacterPanel({
       </div>
 
       <h2 id="hero-name" className="hero-name">
-        {characterName.trim() || "Sans nom"}
+        {characterName.trim() || "Unnamed"}
       </h2>
       <p className={race ? "hero-line" : "hero-line hero-empty"}>
-        {race ? <NodeValue n={race.node} /> : "Race à choisir"}
+        {race ? <NodeValue n={race.node} /> : "Choose a race"}
       </p>
       <p className={level || klass ? "hero-line" : "hero-line hero-empty"}>
         {level && (
           <>
-            Niveau <NodeValue n={level.node} />{" "}
+            Level <NodeValue n={level.node} />{" "}
           </>
         )}
         {klass ? (
@@ -687,7 +810,7 @@ function CharacterPanel({
             <NodeValue n={klass.node} />
           </span>
         ) : (
-          !level && "Classe à choisir"
+          !level && "Choose a class"
         )}
       </p>
 
@@ -696,9 +819,9 @@ function CharacterPanel({
         className="hero-stats"
         onClick={() => onOpen("abilities")}
         disabled={statRows.length === 0}
-        title="Modifier les caractéristiques"
+        title="Edit ability scores"
       >
-        <span className="sr-only">Caractéristiques :</span>
+        <span className="sr-only">Ability scores:</span>
         {STAT_ORDER.map((abbr) => (
           <span key={abbr} className="hero-stat">
             <span className="hero-stat-label">{abbr}</span>
@@ -726,7 +849,7 @@ function CharacterPanel({
       )}
 
       <p className="hero-progress">
-        {filled}/{currentPath.length} étapes remplies
+        {filled}/{currentPath.length} steps filled
       </p>
 
       {sections.map(({ block, rows }) => (
@@ -752,7 +875,7 @@ function CharacterPanel({
       {others.length > 0 && (
         <section className="hero-section">
           <h3 className="hero-section-title">
-            <span>Autres</span>
+            <span>Others</span>
           </h3>
           <dl className="hero-list">
             {others.map((nid) => (
@@ -817,6 +940,17 @@ function NodeForm({
 
 // One modal per block. A block can hold several nodes (e.g. level and class);
 // there is one tab per node that is already unlocked.
+// "Class" under a block called "Classe": the title of the window already says it
+const plain = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z]/g, "")
+    .replace(/[es]+$/, "");
+const repeatsBlockTitle = (nodeName: string, blockName: string) =>
+  plain(nodeName) === plain(blockName);
+
 function BlockModal({
   block,
   nodes,
@@ -1001,7 +1135,9 @@ function BlockModal({
         >
           {n && activeNid && (
             <section key={activeNid}>
-              {!hasTabs && <h3 className="sheet-node-title">{n.name}</h3>}
+              {!hasTabs && !repeatsBlockTitle(n.name, block.name) && (
+                <h3 className="sheet-node-title">{n.name}</h3>
+              )}
               <NodeForm
                 nid={activeNid}
                 n={formNode ?? n}
@@ -1011,7 +1147,7 @@ function BlockModal({
               />
               {errors[activeNid] && (
                 <p className="sheet-field-error" role="alert">
-                  {errors[activeNid]}
+                  {friendlyError(errors[activeNid])}
                 </p>
               )}
               {isCurrent && !n.last && incompleteReason(n, componentsMap) && (
@@ -1021,7 +1157,7 @@ function BlockModal({
               )}
               {isCurrent && n.last && needs.length > 0 && (
                 <div className="sheet-step-needs" role="status">
-                  <span>À remplir d&apos;abord :</span>
+                  <span>Fill in first:</span>
                   {needs.map((need) => (
                     <button
                       key={need.block_id}
@@ -1036,7 +1172,7 @@ function BlockModal({
               )}
               {(isCurrent || isFree) && error && (
                 <p className="sheet-step-error" role="alert">
-                  {error}
+                  {friendlyError(error)}
                 </p>
               )}
               {isFree ? (
@@ -1096,17 +1232,40 @@ export default function CharacterCreation({
   const [openBlock, setOpenBlock] = useState<string | null>(null);
   // Why the step being edited was refused by the rules of the ruleset.
   const [stepError, setStepError] = useState<string | null>(null);
+  const [forgeError, setForgeError] = useState<string | null>(null);
   const [advancing, setAdvancing] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [characterName, setCharacterName] = useState("");
   const [nodeErrors, setNodeErrors] = useState<Record<string, string>>({});
-  const nameRef = useRef<HTMLInputElement>(null);
   // Values computed by the rules from the steps validated so far.
   const [derived, setDerived] = useState<Derived>({});
+  const [previewError, setPreviewError] = useState<string | null>(null);
+
+  // A character that was already started keeps what the rules computed for it:
+  // show it right away instead of waiting for the next validated step.
+  useEffect(() => {
+    if (!ruleset_id || !character_id) return;
+    let cancelled = false;
+    readDerived(ruleset_id, character_id).then((d) => {
+      if (!cancelled && d) setDerived((prev) => (Object.keys(prev).length ? prev : d));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ruleset_id, character_id]);
   const previewSeq = useRef(0);
   // What the free steps held when they were validated (or started with). Only
   // this is sent: what is typed and not validated is dropped on close.
   const [committed, setCommitted] = useState<Record<string, node["comp"]>>({});
+  // The sheet has no separate field for the name of the character: it is the
+  // text of the "name" block (see NAME_BLOCK_ID).
+  const nameNodeId = dashboard.blocks.find((b) => b.id === NAME_BLOCK_ID)?.free?.node_id;
+  const nameOf = (c: Record<string, node["comp"]>) => {
+    const comp = nameNodeId ? c[nameNodeId] : undefined;
+    const text = comp ? Object.values(comp).find((v): v is string => typeof v === "string") : undefined;
+    return (text ?? "").trim();
+  };
+  const characterName = nameOf(committed);
   // Steps of the path validated so far (what the preview is computed from).
   const validatedRef = useRef<string[]>([]);
 
@@ -1256,7 +1415,7 @@ export default function CharacterCreation({
   const requiredFree = useMemo(
     () =>
       dashboard.blocks.flatMap((b) =>
-        b.free?.required
+        b.free?.required || (b.free && b.id === NAME_BLOCK_ID)
           ? [{ id: b.free.node_id, name: b.name, block_id: b.id }]
           : [],
       ),
@@ -1341,11 +1500,17 @@ export default function CharacterCreation({
     previewDerived(
       ruleset_id,
       character_id,
-      characterName.trim(),
+      nameOf(free),
       [...validatedPath, ...sent.ids],
       sent.nodes,
-    ).then((d) => {
-      if (d && seq === previewSeq.current) setDerived(d);
+    ).then((p) => {
+      if (seq !== previewSeq.current) return;
+      if ("derived" in p) {
+        setDerived(p.derived);
+        setPreviewError(null);
+      } else {
+        setPreviewError(p.error);
+      }
     });
   };
 
@@ -1416,7 +1581,7 @@ export default function CharacterCreation({
     // some rules (hit points...) read the steps that are outside of the path
     const lacking = requiredFree.filter((r) => !committed[r.id]);
     if (lacking.length > 0) {
-      setStepError(`Fill first: ${lacking.map((r) => r.name).join(", ")}`);
+      setStepError(`Fill in first: ${lacking.map((r) => r.name).join(", ")}`);
       return;
     }
     setAdvancing(true);
@@ -1455,13 +1620,43 @@ export default function CharacterCreation({
     missingParts.push("complete every list");
   for (const r of requiredFree)
     if (!committed[r.id]) missingParts.push(`fill ${r.name}`);
-  if (!characterName.trim()) missingParts.push("name your character");
   const canForge = missingParts.length === 0;
+
+  // What is left to do before forging, as links to the place to do it.
+  const todo: { key: string; label: string; go: () => void }[] = [];
+  const blockNameOf = (nid: string) =>
+    dashboard.blocks.find((b) => b.id === blockOfNode[nid])?.name;
+  const openBlockOf = (nid?: string) => {
+    const bid = nid ? blockOfNode[nid] : undefined;
+    if (bid) setOpenBlock(bid);
+  };
+  if (!pathDone) {
+    const where = currentNode ? blockNameOf(currentNode) : undefined;
+    todo.push({
+      key: "path",
+      label: where ? `Continue: ${where}` : "Validate the steps",
+      go: () => openBlockOf(currentNode),
+    });
+  } else {
+    const loose = currentPath.find(
+      (nid) =>
+        nodes[nid] &&
+        (!isFilled(nodes[nid]) || incompleteReason(nodes[nid], componentMap)),
+    );
+    if (loose) {
+      const where = blockNameOf(loose) ?? nodes[loose].name;
+      todo.push({ key: "loose", label: `Complete: ${where}`, go: () => openBlockOf(loose) });
+    }
+  }
+  for (const r of requiredFree)
+    if (!committed[r.id])
+      todo.push({ key: r.id, label: `Remplir : ${r.name}`, go: () => setOpenBlock(r.block_id) });
 
   const forge = async () => {
     if (!canForge || advancing) return;
     setAdvancing(true);
     setNodeErrors({});
+    setForgeError(null);
     try {
       const sent = withCommitted(nodes, committed);
       const res = await submitCharacter(
@@ -1476,8 +1671,9 @@ export default function CharacterCreation({
       console.error(e);
       if (e instanceof SubmitError && Object.keys(e.fields).length > 0) {
         setNodeErrors(e.fields);
+        setForgeError(null);
       } else {
-        alert(e instanceof Error ? e.message : "Failed to create the character");
+        setForgeError(e instanceof Error ? e.message : "Failed to create the character");
       }
     } finally {
       setAdvancing(false);
@@ -1630,7 +1826,9 @@ export default function CharacterCreation({
     [blocks],
   );
 
-  const errorEntries = Object.entries(nodeErrors);
+  const errorEntries = Object.entries(nodeErrors).map(
+    ([nid, message]): [string, string] => [nid, friendlyError(message)],
+  );
   const errorsByBlock: Record<string, string[]> = {};
   for (const [nid, message] of errorEntries) {
     const bid = blockOfNode[nid];
@@ -1706,9 +1904,31 @@ export default function CharacterCreation({
             </div>
           )}
 
+          {previewError && (
+            <div className="sheet-errors" role="alert">
+              <p className="sheet-errors-title">The computed blocks could not be updated</p>
+              <ul>
+                <li>
+                  <span>{friendlyError(previewError)}</span>
+                </li>
+              </ul>
+            </div>
+          )}
+
+          {forgeError && (
+            <div className="sheet-errors" role="alert">
+              <p className="sheet-errors-title">The forge failed</p>
+              <ul>
+                <li>
+                  <span>{friendlyError(forgeError)}</span>
+                </li>
+              </ul>
+            </div>
+          )}
+
           {errorEntries.length > 0 && (
             <div className="sheet-errors" role="alert">
-              <p className="sheet-errors-title">La forge a été refusée</p>
+              <p className="sheet-errors-title">The forge was refused</p>
               <ul>
                 {errorEntries.map(([nid, message]) => {
                   const block = blockById.get(blockOfNode[nid]);
@@ -1727,22 +1947,15 @@ export default function CharacterCreation({
             </div>
           )}
 
-          <div className="mt-8 flex flex-col items-center gap-2">
+          <div className="sheet-forge">
             <button
               className="btn sheet-advance disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
               onClick={forge}
               disabled={!canForge || advancing}
-              title={
-                canForge ? undefined : `To forge: ${missingParts.join(", ")}`
-              }
+              title={canForge ? undefined : todo.map((t) => t.label).join(" · ")}
             >
               Forge Character
             </button>
-            {!canForge && blocks.length > 0 && (
-              <p className="text-sm opacity-70">
-                To forge: {missingParts.join(", ")}
-              </p>
-            )}
           </div>
         </main>
       </div>

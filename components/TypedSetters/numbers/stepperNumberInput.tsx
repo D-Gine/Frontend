@@ -15,7 +15,7 @@ export default function StepperNumberInput({ field, label }: NumberInputProps) {
         <button
           type="button"
           className="ts-icon-btn"
-          aria-label={`Diminuer ${label}`}
+          aria-label={`Decrease ${label}`}
           disabled={value !== undefined && min !== undefined && value <= min}
           onClick={() => stepBy(-1)}
         >
@@ -44,7 +44,7 @@ export default function StepperNumberInput({ field, label }: NumberInputProps) {
         <button
           type="button"
           className="ts-icon-btn"
-          aria-label={`Augmenter ${label}`}
+          aria-label={`Increase ${label}`}
           disabled={value !== undefined && max !== undefined && value >= max}
           onClick={() => stepBy(1)}
         >
@@ -53,7 +53,7 @@ export default function StepperNumberInput({ field, label }: NumberInputProps) {
       </div>
       {hint && (
         <p id={hintId} className={outOfRange ? "ts-hint ts-hint--warn" : "ts-hint"}>
-          {outOfRange ? `${hint} : la valeur sera corrigée` : hint}
+          {outOfRange ? `${hint} : the value will be corrected` : hint}
         </p>
       )}
     </div>

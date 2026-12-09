@@ -1,4 +1,5 @@
 import { Check } from "lucide-react";
+import { summaryOf } from "./description";
 import { OptionIcon } from "./icons";
 import type { Option } from "./types";
 
@@ -24,7 +25,7 @@ export default function OptionTile({
     >
       <OptionIcon icon={option.icon} label={option.label} />
       <span className="ts-tile-label">{option.label}</span>
-      {option.description && <span className="ts-tile-desc">{option.description}</span>}
+      {option.description && <span className="ts-tile-desc">{summaryOf(option.description)}</span>}
       {selected && (
         <span className="ts-tile-check" aria-hidden>
           <Check size={14} strokeWidth={3} />

@@ -4,12 +4,12 @@
 const ABILITY_ORDER = ["str", "dex", "con", "int", "wis", "cha"];
 
 const ABILITY_LABELS: Record<string, string> = {
-  str: "Force",
-  dex: "Dextérité",
+  str: "Strength",
+  dex: "Dexterity",
   con: "Constitution",
   int: "Intelligence",
-  wis: "Sagesse",
-  cha: "Charisme",
+  wis: "Wisdom",
+  cha: "Charisma",
 };
 
 export function fieldLabel(field: string): string {
