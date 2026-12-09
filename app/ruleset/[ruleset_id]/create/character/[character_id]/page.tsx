@@ -331,11 +331,34 @@ function CardListItem({ t, value }: { t: TypeLike; value: unknown }) {
   return <QuantityItem t={t} value={value} />;
 }
 
+// A class with its level (multiclass): the name, then the level in a small round pill.
+function LevelItem({
+  fields,
+}: {
+  fields: { key: string; value: unknown }[];
+}) {
+  const level = fields.find((f) => typeof f.value === "number" && /level|lvl/i.test(f.key))!;
+  const rest = fields.filter((f) => f !== level);
+  return (
+    <>
+      {rest.map((f) => (
+        <span key={f.key} className="sv-lvl-name">
+          <FieldValue field={f as never} />
+        </span>
+      ))}
+      <span className="sv-lvl">{String(level.value)}</span>
+    </>
+  );
+}
+
 function QuantityItem({ t, value }: { t: TypeLike; value: unknown }) {
   const fields = useDictionaryFields(t, value);
   const qty =
     fields.find((f) => typeof f.value === "number" && /qty|quant|count|amount|number/i.test(f.key)) ??
     (fields.length > 1 && typeof fields[0].value === "number" ? fields[0] : undefined);
+  if (!qty && fields.some((f) => typeof f.value === "number" && /level|lvl/i.test(f.key))) {
+    return <LevelItem fields={fields} />;
+  }
   if (!qty) return <PlainValue t={t} value={value} />;
   const rest = fields.filter((f) => f !== qty);
   return (
@@ -704,6 +727,7 @@ function BlockCard({
       title={unlocked && block.description ? block.description : undefined}
       data-family={BLOCK_FAMILY[block.id]}
       data-block={block.id}
+      data-filled={loaded.length > 0 && filled === loaded.length ? "true" : undefined}
     >
       <div className="sheet-block-head">
         <BlockIcon blockId={block.id} text={shown} />

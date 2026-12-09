@@ -1511,10 +1511,10 @@ html[data-contrast="high"] .hero {
 /* Hero: the picture of the class on top, fading into the paper where the details begin. */
 .sheet-group[data-group="hero"] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: 4.4fr 1fr 1fr 1fr 1fr 3.6fr repeat(4, minmax(0, 1fr));
+  grid-template-rows: 4.4fr minmax(5.5rem, 1fr) 1fr 1fr 1fr 3.6fr repeat(4, minmax(0, 1fr));
   grid-template-areas:
-    "class class"
-    "player level"
+    "player player"
+    "level class"
     "race race"
     "background background"
     "alignment xp"
@@ -1527,8 +1527,8 @@ html[data-contrast="high"] .hero {
   padding: 8px 12px 10px;
   background: var(--sheet-paper);
 }
-/* class: its name, on a plate at the bottom of the picture (the picture is the background) */
-.sheet-group[data-group="hero"] .sheet-group-cell:has(> [data-block="class"]) { align-self: end; }
+/* the name of the character, on a plate at the bottom of the picture (the picture is the background) */
+.sheet-group[data-group="hero"] .sheet-group-cell:has(> [data-block="player"]) { align-self: end; }
 .sheet-group[data-group="hero"] [data-block="class"] {
   height: auto;
   background: color-mix(in srgb, var(--sheet-paper) 86%, transparent);
@@ -2039,3 +2039,136 @@ html[data-contrast="high"] .hero {
 
 /* ribbons (inspiration, proficiency bonus, passive wisdom): the title is centred on the seal, no margin under it */
 .sheet-block[data-family="ribbon"].sheet-unlock .sheet-block-head { margin: 0; align-self: center; }
+
+/* class sits next to the level, in half the width: its level pill keeps to one line */
+.sheet-group[data-group="hero"] [data-block="class"] .sv-meta { white-space: nowrap; }
+.sheet-group[data-group="hero"] [data-block="class"] .sheet-display { padding-inline: 16px; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-primary .sv-text { font-size: 1.05rem; line-height: 1.15; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-dict { flex-direction: column; gap: 2px; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-meta { padding: 0 .55em; }
+
+/* player name: once it is filled, only the name of the player stays (no label under it) */
+.sheet-group[data-group="hero"] [data-block="player"][data-filled="true"] .sheet-block-head { display: none; }
+.sheet-group[data-group="hero"] [data-block="player"][data-filled="true"] .sheet-display { padding-block: 6px; }
+.sheet-group[data-group="hero"] [data-block="player"][data-filled="true"] .sv-text { font-size: 1.35rem; }
+
+/* class: name and level on one line, the level as "Lv 1" so that it fits next to the level field */
+.sheet-group[data-group="hero"] [data-block="class"] .sv-dict { flex-direction: row; flex-wrap: nowrap; justify-content: center; gap: 6px; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-meta .sv-key { display: none; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-meta::before {
+  content: "Lv";
+  font-family: var(--font-heading);
+  font-size: .6rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--sheet-caption);
+}
+.sheet-group[data-group="hero"] [data-block="class"] { overflow: hidden; }
+.sheet-group[data-group="hero"] [data-block="class"] .sheet-display { padding-inline: 2px 18px; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-primary .sv-text { font-size: .98rem; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-dict { gap: 4px; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-meta { gap: .25em; padding: 0 .4em; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-meta-val { font-size: .85rem; }
+/* the level of the class is only a number in a small round pill (the level field is next to it) */
+.sheet-group[data-group="hero"] [data-block="class"] .sv-meta::before { content: none; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-meta {
+  min-width: 1.5rem;
+  justify-content: center;
+  padding: 0 .35em;
+}
+.sheet-group[data-group="hero"] [data-block="class"] .sheet-display { padding-inline: 0 26px; }
+.sheet-group[data-group="hero"] [data-block="class"] { padding-inline: 4px; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-primary { min-width: 0; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-primary .sv-text { font-size: .9rem; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-meta { min-width: 1.25rem; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-dict { gap: 3px; }
+.sheet-group[data-group="hero"] [data-block="player"][data-filled="true"] .sheet-display {
+  container-type: normal; /* size containment would give it no height of its own */
+  flex: 0 0 auto;
+  min-height: 2.2rem;
+  overflow: visible;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* level on the left, class on the right: same height, the name never cut at its last letter */
+.sheet-group[data-group="hero"] [data-block="class"] { height: 100%; }
+.sheet-group[data-group="hero"] .sheet-group-cell:has(> [data-block="class"]) { align-self: stretch; }
+.sheet-group[data-group="hero"] [data-block="player"] .sv-text {
+  max-width: 100%;
+  padding-inline: .25em .35em;
+  overflow: visible;
+  text-overflow: clip;
+}
+.sheet-group[data-group="hero"] [data-block="player"] .sheet-display { overflow: visible; }
+
+/* hero: no icon beside the labels of level, class, race, background, alignment, experience points and ability scores */
+.sheet-group[data-group="hero"] :is([data-block="level"], [data-block="class"], [data-block="race"], [data-block="background"], [data-block="alignment"], [data-block="xp"], [data-block="abilities"]) .sheet-block-icon { display: none; }
+
+/* a class with its level (one or several classes): the name, then the level in a round pill */
+.sv-lvl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  padding: 0 .4em;
+  border: 1px solid var(--sheet-gold);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sheet-paper) 70%, white);
+  font-family: var(--font-heading);
+  font-size: .85rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.sheet-group[data-group="hero"] [data-block="class"] .sv-list {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+}
+.sheet-group[data-group="hero"] [data-block="class"] .sv-list:has(li:nth-child(3)) {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 12px;
+}
+.sheet-group[data-group="hero"] [data-block="class"] .sv-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: .95rem;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.25;
+}
+/* one or two classes: the names are flush against their level pills, which line up in a column */
+.sheet-group[data-group="hero"] [data-block="class"] .sv-list:not(:has(li:nth-child(3))) {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  align-items: center;
+  gap: 2px 5px;
+}
+.sheet-group[data-group="hero"] [data-block="class"] .sv-list:not(:has(li:nth-child(3))) li { display: contents; }
+.sheet-group[data-group="hero"] [data-block="class"] .sv-list:not(:has(li:nth-child(3))) .sv-lvl-name {
+  justify-self: end;
+  font-size: .95rem;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.sheet-group[data-group="hero"] [data-block="class"] .sv-list:not(:has(li:nth-child(3))) .sv-lvl { justify-self: start; }
+
+/* level and class: the value fills what is above, the label sits at the bottom of both blocks, whatever the number of classes */
+.sheet-group[data-group="hero"] [data-block="class"] .sheet-display {
+  flex: 1 1 auto;
+  max-height: none;
+  min-height: 2.2rem;
+  place-items: center;
+}
+.sheet-group[data-group="hero"] [data-block="class"] .sheet-block-head,
+.sheet-group[data-group="hero"] [data-block="level"] .sheet-block-head { margin-top: auto; }
