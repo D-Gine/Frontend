@@ -24,6 +24,7 @@ import {
   Dashboard,
   fetchDashboard,
   HeroArtContext,
+  HeroActionsContext,
   renderDashboard,
   themeOverrides,
 } from "./dashboard";
@@ -778,7 +779,6 @@ function BlockCard({
     loneDisplay ||
     zero ||
     (onlyNode && (single || isStatNode(loaded[0].node)) && block.variant !== "bar");
-  const complete = loaded.length > 0 && filled === loaded.length && errors.length === 0;
   // skills, saving throws: the modifiers say it all (colors show what is mastered), the
   // list of the chosen skills is not repeated above them
   const skillsPending = skillsFromStart && !derivedRows.some((r) => numberEntries(r.value));
@@ -831,14 +831,6 @@ function BlockCard({
         )}
       </div>
 
-      {complete && (
-        <span className="sheet-seal" title="Step completed">
-          <svg viewBox="0 0 24 24" aria-hidden>
-            <path d="M5 12.5l4.5 4.5L19 7.5" />
-          </svg>
-          <span className="sr-only">Step completed</span>
-        </span>
-      )}
       {unlocked && releasing && vines("sheet-bonds--falling")}
 
       {errors.length > 0 && (
@@ -2203,20 +2195,6 @@ export default function CharacterCreation({
       {fontImport && <style>{`@import url('${fontImport}');`}</style>}
 
       <div className="sheet-content">
-        <header className="sheet-header">
-          <h1 className="sheet-title">Character Sheet</h1>
-          <div className="sheet-header-actions">
-            <button
-              type="button"
-              className="btn inline-flex items-center gap-2 rounded-sm border border-current/40 px-4 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-50"
-              onClick={handleGenerateCharacter}
-              disabled={generating || advancing}
-            >
-              {/*<Sparkles size={16} aria-hidden />*/}
-              {generating ? "Generating..." : "Generate Character"}
-            </button>
-          </div>
-        </header>
 
         <main id="main-content" className="sheet-main">
           {dashboard.blocks.length === 0 ? (
@@ -2225,6 +2203,29 @@ export default function CharacterCreation({
             <div className="sheet-workspace">
               <div className="sheet-board-col">
                 <HeroArtContext.Provider value={classArt}>
+                <HeroActionsContext.Provider
+                  value={
+                    <>
+                      <button
+                        type="button"
+                        className="btn sheet-forge-btn disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
+                        onClick={forge}
+                        disabled={!canForge || advancing}
+                        title={canForge ? undefined : todo.map((t) => t.label).join(" · ")}
+                      >
+                        Forge Character
+                      </button>
+                      <button
+                        type="button"
+                        className="btn sheet-generate-btn disabled:cursor-not-allowed disabled:opacity-50"
+                        onClick={handleGenerateCharacter}
+                        disabled={generating || advancing}
+                      >
+                        {generating ? "Generating..." : "Generate"}
+                      </button>
+                    </>
+                  }
+                >
                 {renderDashboard(dashboard.grafloria, dashboard.blocks, (block) => (
                   <BlockCard
                     block={blockById.get(block.id) ?? block}
@@ -2238,6 +2239,7 @@ export default function CharacterCreation({
                     }}
                   />
                 ))}
+                </HeroActionsContext.Provider>
                 </HeroArtContext.Provider>
               </div>
               {/* Summary on the right: switched off for now.
@@ -2299,16 +2301,6 @@ export default function CharacterCreation({
             </div>
           )}
 
-          <div className="sheet-forge">
-            <button
-              className="btn sheet-advance disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
-              onClick={forge}
-              disabled={!canForge || advancing}
-              title={canForge ? undefined : todo.map((t) => t.label).join(" · ")}
-            >
-              Forge Character
-            </button>
-          </div>
         </main>
       </div>
 

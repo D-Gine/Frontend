@@ -127,7 +127,7 @@ html[data-contrast="high"] .sheet-page::after { display: none; }
   font-weight: 600;
 }
 
-.sheet-main { max-width: 1640px; margin: 0 auto; padding: .5rem 1rem 3rem; }
+.sheet-main { max-width: 1640px; margin: 0 auto; padding: 6px 12px 10px; }
 .sheet-empty { padding: 5rem 0; text-align: center; font-style: italic; font-weight: 700; color: var(--muted); }
 
 .gf-board {
@@ -1417,7 +1417,6 @@ html[data-contrast="high"] .hero {
   padding: 0 0 5px;
   border-bottom: 2px double var(--sheet-line);
 }
-.sheet-block[data-family="ledger"].sheet-unlock .sheet-block-title { color: var(--sheet-red); }
 .sheet-block[data-family="ledger"].sheet-unlock .sheet-rows,
 .sheet-block[data-family="ledger"].sheet-unlock .sheet-display { padding-top: 6px; }
 .sheet-block[data-family="ledger"].sheet-unlock .sv-line::before,
@@ -1511,7 +1510,7 @@ html[data-contrast="high"] .hero {
 /* Hero: the picture of the class on top, fading into the paper where the details begin. */
 .sheet-group[data-group="hero"] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: 4.4fr minmax(5.5rem, 1fr) 1fr 1fr 1fr 3.6fr repeat(4, minmax(0, 1fr));
+  grid-template-rows: minmax(5.6rem, 1fr) 4.4rem 3.1rem 3.1rem 3.1rem 10rem repeat(4, minmax(2.1rem, 3.2rem));
   grid-template-areas:
     "player player"
     "level class"
@@ -1708,8 +1707,9 @@ html[data-contrast="high"] .hero {
   list-style: none;
 }
 /* two columns only when the block is wide enough for the names */
-@container (min-width: 16rem) {
-  .sheet-block[data-block="skills"] .sheet-kv {
+@container (min-width: 14rem) {
+  .sheet-block[data-block="skills"] .sheet-kv,
+  .sheet-block[data-block="saves"] .sheet-kv {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: repeat(var(--kv-rows), auto);
     grid-auto-flow: column;
@@ -1986,7 +1986,7 @@ html[data-contrast="high"] .hero {
 .sheet-block[data-block="skills"] .sheet-row { flex: 1 1 auto; min-height: 0; }
 .sheet-block[data-block="skills"] .sheet-row-val--kv { display: flex; flex: 1 1 auto; }
 .sheet-block[data-block="skills"] .sheet-kv { flex: 1 1 auto; }
-@container (min-width: 16rem) {
+@container (min-width: 14rem) {
   .sheet-block[data-block="skills"] .sheet-kv {
     grid-template-rows: repeat(var(--kv-rows), minmax(min-content, 1fr));
   }
@@ -2274,6 +2274,136 @@ html[data-contrast="high"] .hero {
   display: inline-block;
   flex: none;
   align-self: center;
-  color: var(--sheet-red);
-  opacity: .8;
+  color: var(--sheet-caption);
+  opacity: .85;
+}
+
+/* ---- Fits in the window: no title, the buttons on the top left of the hero ---- */
+.gf-widget { padding: 4px; }
+.sheet-hero-actions {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sheet-forge-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 1.6rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--sheet-red);
+  color: #f6ecd4;
+  font-family: var(--font-heading);
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 50%, 100% 100%, 0 100%, 9px 50%);
+  cursor: pointer;
+  transition: background .15s;
+}
+.sheet-forge-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--sheet-red) 85%, black); transform: none; }
+.sheet-forge-btn:disabled { background: #8a7c6d; color: #fffaf0; cursor: not-allowed; opacity: 1 !important; filter: none !important; }
+.sheet-generate-btn {
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--sheet-caption) 55%, transparent);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--sheet-paper) 80%, transparent);
+  color: var(--sheet-caption);
+  font-family: var(--font-heading);
+  font-size: .62rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.sheet-generate-btn:hover:not(:disabled) { background: var(--sheet-paper); transform: none; }
+/* the nav is a little taller than its variable: do not let the page overflow the window by that */
+.sheet-page.page-min-h { min-height: calc(100svh - var(--nav-h, 4.5rem) - 4px); }
+
+/* skills: 18 lines in a short block */
+.sheet-block[data-block="skills"] .sheet-kv-item { padding: 1px 0; min-height: 0; }
+.sheet-block[data-block="skills"] .sheet-kv-val { line-height: 1.35; }
+
+/* inspiration and proficiency bonus share a line: each ribbon is half as wide, the seal of the number above its title */
+.sheet-block[data-block="inspiration"].sheet-unlock,
+.sheet-block[data-block="proficiency"].sheet-unlock {
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 3px 8px;
+}
+.sheet-block[data-block="inspiration"].sheet-unlock .sheet-display,
+.sheet-block[data-block="proficiency"].sheet-unlock .sheet-display { order: 0; width: 2rem; flex: none; }
+.sheet-block[data-block="inspiration"].sheet-unlock .sv-number,
+.sheet-block[data-block="proficiency"].sheet-unlock .sv-number { font-size: 1rem; }
+.sheet-block[data-block="inspiration"].sheet-unlock .sheet-block-head,
+.sheet-block[data-block="proficiency"].sheet-unlock .sheet-block-head {
+  flex: none;
+  order: 1;
+  align-self: center;
+  padding: 0;
+  border-left: 0;
+  text-align: center;
+}
+.sheet-block[data-block="inspiration"] .sheet-block-title,
+.sheet-block[data-block="proficiency"] .sheet-block-title { font-size: .56rem; letter-spacing: .05em; -webkit-line-clamp: 1; }
+
+/* hero: the labels and the ability cards are a little smaller, so that the whole block fits */
+.sheet-group[data-group="hero"] .sheet-block-head { margin: 0; padding-top: 0; }
+.sheet-group[data-group="hero"] .sheet-block-title { font-size: .6rem; }
+.sheet-group[data-group="hero"] [data-block="abilities"] .sv-stat { padding-block: 3px 8px; gap: 0; }
+.sheet-group[data-group="hero"] [data-block="abilities"] .sv-stat-score { font-size: 1.15rem; }
+
+/* narrow windows: the same blocks with a little less room */
+.sheet-group[data-group="hero"] [data-block="class"] .sheet-display { padding-right: 24px; }
+.sheet-group[data-group="vitals"] .sheet-block-head { padding-inline: 22px; }
+@container (max-width: 17.5rem) {
+  .sheet-block[data-block="equipment"] .sv-list li { font-size: .84rem; gap: 6px; }
+  .sheet-block[data-block="equipment"] .sv-item { gap: 6px; }
+  .sheet-block[data-block="equipment"] .sv-qty { font-size: .68rem; }
+}
+/* ledger blocks have their title on top, next to the seal: the list may use the whole width */
+.sheet-block[data-family="ledger"].sheet-unlock :is(.sheet-display, .sheet-rows) { padding-inline: 2px; }
+@container (max-width: 9rem) {
+  .sheet-group[data-group="hero"] [data-block="class"] .sv-lvl-name,
+  .sheet-group[data-group="hero"] [data-block="class"] .sv-primary .sv-text { font-size: .88rem; }
+  .sheet-group[data-group="hero"] [data-block="class"] .sv-lvl { transform: scale(.85); transform-origin: left center; margin-left: -2px; }
+  .sheet-group[data-group="hero"] [data-block="class"] .sheet-display { padding-left: 4px; padding-right: 30px; }
+}
+/* the buttons of the hero stay on one line each, and wrap under one another in a narrow block */
+.sheet-hero-actions { flex-wrap: wrap; max-width: calc(100% - 20px); }
+.sheet-forge-btn { white-space: nowrap; padding: 0 1.3rem; }
+.sheet-generate-btn { white-space: nowrap; }
+
+/* hero: the free height goes to the picture; the level/class row is taller only when a second class needs the room */
+.sheet-group[data-group="hero"]:has([data-block="class"] .sv-list li:nth-child(2)) {
+  grid-template-rows: minmax(5.6rem, 1fr) 5.5rem 3.1rem 3.1rem 3.1rem 10rem repeat(4, minmax(2.1rem, 3.2rem));
+}
+/* the plates over the picture let more of it through */
+.sheet-group[data-group="hero"] .sheet-group-cell:has(> [data-block="player"], > [data-block="level"], > [data-block="race"]) > .sheet-block.sheet-panel {
+  background: color-mix(in srgb, var(--sheet-paper) 64%, transparent);
+}
+
+/* the abilities and the hit points keep their numbers whole */
+.sheet-group[data-group="hero"] [data-block="abilities"] .sv-stat .sheet-key-icon { display: none; }
+.sheet-group[data-group="vitals"] { padding: 4px 8px; gap: 2px 8px; grid-template-rows: 1fr 1fr; }
+.sheet-group[data-group="hero"] [data-block="xp"] .sv-number { font-size: 1.25rem; }
+/* hero labels stay on one line, so that the value above keeps its room */
+.sheet-group[data-group="hero"] .sheet-block[data-block]:not([data-block="class"], [data-block="level"]) .sheet-block-head { margin: 0; padding-top: 0; }
+.sheet-group[data-group="hero"] .sheet-block-title { white-space: nowrap; -webkit-line-clamp: 1; letter-spacing: .05em; font-size: .58rem; }
+/* hit points: the label under the number is one tight line */
+.sheet-group[data-group="vitals"] .sheet-block-head { margin: 0; padding: 0 20px; }
+.sheet-group[data-group="vitals"] .sheet-block-title { white-space: nowrap; -webkit-line-clamp: 1; letter-spacing: .06em; font-size: .62rem; }
+
+/* no seal on the completed blocks any more: the room kept for it is given back */
+.sheet-group[data-group="hero"] [data-block="class"] .sheet-display { padding-right: 16px; }
+@container (max-width: 9rem) {
+  .sheet-group[data-group="hero"] [data-block="class"] .sheet-display { padding-left: 4px; padding-right: 4px; }
 }

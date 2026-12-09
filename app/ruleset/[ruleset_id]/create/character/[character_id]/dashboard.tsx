@@ -107,6 +107,9 @@ const GrafloriaDashboard = dynamic(
 /** The picture of the chosen class, shown at the top of the hero block. */
 export const HeroArtContext = createContext<string | undefined>(undefined);
 
+/** The buttons (forge, generate) put on the top left of the hero block. */
+export const HeroActionsContext = createContext<React.ReactNode>(null);
+
 const BlockRenderContext = createContext<(block: Block) => React.ReactNode>(
   () => null,
 );
@@ -114,6 +117,7 @@ const BlockRenderContext = createContext<(block: Block) => React.ReactNode>(
 function BlockWidget({ data }: WidgetProps<SheetBlock>) {
   const render = useContext(BlockRenderContext);
   const art = useContext(HeroArtContext);
+  const actions = useContext(HeroActionsContext);
   // a group: its blocks share one panel
   if (data.members) {
     return (
@@ -125,6 +129,7 @@ function BlockWidget({ data }: WidgetProps<SheetBlock>) {
               <img key={art} src={art} alt="" />
             </div>
           )}
+          {data.id === "hero" && actions && <div className="sheet-hero-actions">{actions}</div>}
           {data.members.map((m) => (
             <div key={m.id} className="sheet-group-cell" style={{ gridArea: m.id }}>
               {render(m)}
@@ -158,6 +163,48 @@ function toWidgets(grafloria: Grafloria, blocks: Block[]) {
   });
 }
 
+const FIT_MIN_ROW = 9;
+// below this width of window the sheet keeps taller rows and the page scrolls
+const FIT_MIN_WIDTH = 1100;
+
+function useWideWindow() {
+  const [wide, setWide] = React.useState(true);
+  useEffect(() => {
+    const check = () => setWide(window.innerWidth >= FIT_MIN_WIDTH);
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, []);
+  return wide;
+}
+const FIT_BOTTOM = 10;
+
+// Height left for the board between its top and the bottom of the window.
+function useFitRoom(on: boolean) {
+  const [room, setRoom] = React.useState(0);
+  useEffect(() => {
+    if (!on) return;
+    const measure = () => {
+      const board = document.querySelector(".gf-board");
+      if (!board) return;
+      const top = board.getBoundingClientRect().top + window.scrollY;
+      setRoom(Math.floor(window.innerHeight - top - FIT_BOTTOM));
+    };
+    measure();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const later = () => {
+      clearTimeout(timer);
+      timer = setTimeout(measure, 150);
+    };
+    window.addEventListener("resize", later);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("resize", later);
+    };
+  }, [on]);
+  return room;
+}
+
 function DashboardBoard({
   grafloria,
   blocks,
@@ -171,6 +218,13 @@ function DashboardBoard({
     () => toWidgets(grafloria, blocks),
     [grafloria, blocks],
   );
+  const fit = !!(grafloria.options as { fit?: boolean } | undefined)?.fit;
+  const rowCount = useMemo(
+    () => Math.max(0, ...widgets.map((w) => ((w as { y?: number }).y ?? 0) + w.rows)),
+    [widgets],
+  );
+  // the room left under the board in the window: the rows are cut to fit in it
+  const room = useFitRoom(fit);
   const options = useMemo(() => {
     const merged = {
       columns: grafloria.columns ?? 12,
@@ -179,9 +233,15 @@ function DashboardBoard({
       rowHeight: 130,
       ...grafloria.options,
     };
+    delete (merged as { fit?: boolean }).fit;
+    if (fit && room && rowCount > 0) {
+      const gap = Number(merged.gap);
+      const row = Math.floor(((room - gap * (rowCount + 1)) / rowCount) * 100) / 100;
+      return { ...merged, rowHeight: Math.max(FIT_MIN_ROW, row) };
+    }
     // the sheet is drawn a little tighter than the rows of the ruleset's config
     return { ...merged, rowHeight: Math.round(Number(merged.rowHeight) * ROW_SCALE) };
-  }, [grafloria]);
+  }, [grafloria, fit, room, rowCount]);
 
   const boardHeight = useMemo(() => {
     const { rowHeight, gap, sizing } = options as {
@@ -220,6 +280,8 @@ function DashboardBoard({
         }
       >
         <GrafloriaDashboard
+          // the grid reads its row height once: it is mounted again when the window is resized
+          key={String((options as { rowHeight: number }).rowHeight)}
           widgets={widgets as never}
           options={options as never}
           widgetTypes={WIDGET_TYPES}
@@ -244,9 +306,11 @@ function CompactBoard(props: {
   blocks: Block[];
   render: (block: Block) => React.ReactNode;
 }) {
+  // the sheet is cut to the window only when the window is wide enough for its columns
+  const fit = useWideWindow();
   const compact = useMemo(
-    () => compactSheet(props.grafloria, props.blocks),
-    [props.grafloria, props.blocks],
+    () => compactSheet(props.grafloria, props.blocks, fit),
+    [props.grafloria, props.blocks, fit],
   );
   return (
     <DashboardBoard
