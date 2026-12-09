@@ -262,8 +262,22 @@ function DashboardBoard({
   useEffect(() => {
     const board = boardRef.current;
     if (!board || !isStatic) return;
-    const letPageScroll = (e: WheelEvent) => e.stopPropagation();
-    board.addEventListener("wheel", letPageScroll, { capture: true });
+    // the board does not take the wheel (the page scrolls), except to scroll a list that is
+    // longer than its block, under the button that covers the block
+    const letPageScroll = (e: WheelEvent) => {
+      e.stopPropagation();
+      const block = (e.target as HTMLElement | null)?.closest?.(".sheet-block");
+      const list = block?.querySelector<HTMLElement>(":scope > .sheet-rows, :scope > .sheet-display");
+      if (!list || list.scrollHeight <= list.clientHeight + 1) return;
+      const atEnd =
+        e.deltaY > 0
+          ? list.scrollTop + list.clientHeight >= list.scrollHeight - 1
+          : list.scrollTop <= 0;
+      if (atEnd) return;
+      list.scrollTop += e.deltaY;
+      e.preventDefault();
+    };
+    board.addEventListener("wheel", letPageScroll, { capture: true, passive: false });
     return () =>
       board.removeEventListener("wheel", letPageScroll, { capture: true });
   }, [isStatic]);

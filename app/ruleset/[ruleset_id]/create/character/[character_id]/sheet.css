@@ -2407,3 +2407,79 @@ html[data-contrast="high"] .hero {
 @container (max-width: 9rem) {
   .sheet-group[data-group="hero"] [data-block="class"] .sheet-display { padding-left: 4px; padding-right: 4px; }
 }
+
+
+/* ---- Lists that may be longer than their block: they scroll (the wheel and the finger are
+   passed on by the button that covers the block), and they are as compact as can be ---- */
+.sheet-block[data-family="ledger"].sheet-unlock :is(.sheet-rows, .sheet-display) {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--sheet-gold) 70%, transparent) transparent;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+/* equipment: no bullet (the rule of the ledger blocks wins over the first one) */
+.sheet-block[data-block="equipment"].sheet-unlock .sv-list li::before { display: none; }
+.sheet-block[data-block="equipment"].sheet-unlock .sv-list li { padding: 3px 2px; }
+
+/* features: a path is one line, its name on the left and the choice on the right */
+.sheet-block[data-block="features"] .sheet-rows { gap: 0; }
+.sheet-block[data-block="features"] .sheet-row {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--sheet-line) 55%, transparent);
+}
+.sheet-block[data-block="features"] .sheet-row-name { order: 0; margin: 0; font-size: .6rem; letter-spacing: .08em; text-transform: uppercase; }
+.sheet-block[data-block="features"] .sheet-row-val { min-height: 0; padding: 0; border: 0; font-size: .95rem; font-weight: 700; text-align: right; }
+.sheet-block[data-block="features"] .sheet-row--derived { display: block; border-bottom: 0; }
+.sheet-block[data-block="features"] .sheet-feat { padding: 2px 0; }
+.sheet-block[data-block="features"] .sheet-feat-name { font-size: .9rem; }
+
+/* proficiencies: tighter sections */
+.sheet-block[data-block="proficiencies"] .sheet-rows { gap: 2px; }
+.sheet-block[data-block="proficiencies"] .sheet-row-name { margin: 0; font-size: .56rem; line-height: 1.2; }
+.sheet-block[data-block="proficiencies"] .sheet-row-val--wrap { gap: 2px 4px; padding: 0 0 2px; }
+.sheet-block[data-block="proficiencies"] .sheet-row + .sheet-row { padding-top: 2px; }
+.sheet-block[data-block="proficiencies"] .sheet-row-val--wrap .block,
+.sheet-block[data-block="proficiencies"] .sheet-row-val--wrap .sv-line { padding: 0 .5em; font-size: .72rem; line-height: 1.4; }
+
+/* proficiencies: the name of a section on the left, its tags on the right (less height) */
+.sheet-block[data-block="proficiencies"] .sheet-row {
+  display: grid;
+  grid-template-columns: 5.2rem minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: start;
+}
+.sheet-block[data-block="proficiencies"] .sheet-row-name { order: 0; grid-column: 1; padding-top: 3px; letter-spacing: .06em; }
+.sheet-block[data-block="proficiencies"] .sheet-row-val { grid-column: 2; }
+
+/* features: the choices are aligned on the left, one column after the names of the paths */
+.sheet-block[data-block="features"] .sheet-row:not(.sheet-row--derived) {
+  display: grid;
+  grid-template-columns: 6.6rem minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: baseline;
+  justify-content: start;
+}
+.sheet-block[data-block="features"] .sheet-row-val { text-align: left; }
+
+/* ledger blocks: the title always starts on the left, like the lists below it */
+.sheet-block[data-family="ledger"].sheet-unlock .sheet-block-head { justify-content: flex-start; }
+.sheet-block[data-block="proficiencies"] .sheet-rows { padding-top: 3px; }
+.sheet-block[data-block="proficiencies"] .sheet-row-name { padding-top: 2px; }
+
+/* proficiencies: one separator between two sections (the rows already carry a bottom line) */
+.sheet-block[data-block="proficiencies"] .sheet-row + .sheet-row { border-top: 0; padding-top: 4px; }
+.sheet-block[data-block="proficiencies"] .sheet-row { padding-bottom: 4px; }
+.sheet-block[data-block="proficiencies"] .sheet-row:last-child { border-bottom: 0; padding-bottom: 0; }
+
+/* equipment: everything starts on the left, the quantity right after the name */
+.sheet-block[data-block="equipment"] .sv-list li {
+  flex-direction: row;
+  justify-content: flex-start;
+  text-align: left;
+}
+.sheet-block[data-block="equipment"] .sv-list li .sv-qty { order: 2; }

@@ -721,6 +721,12 @@ function BlockCard({
   const skillsFromStart = block.id === "skills";
   const unlocked = loaded.length > 0 || derivedRows.length > 0 || zero || skillsFromStart;
   const [contentRef, clipped] = useClipped<HTMLElement>();
+  // the button that covers the block takes the wheel and the touch: they scroll the list under it
+  const touchRef = useRef({ y: 0, moved: false });
+  const scrollContent = (dy: number) => {
+    const el = contentRef.current;
+    if (el && el.scrollHeight > el.clientHeight) el.scrollTop += dy;
+  };
   // what the block shows, to pick the emblem of a class or a race
   const articleRef = useRef<HTMLElement>(null);
   const [shown, setShown] = useState("");
@@ -932,7 +938,25 @@ function BlockCard({
           {loaded.length > 0 && (
             <button
               className="sheet-block-open"
-              onClick={onOpen}
+              onClick={(e) => {
+                // a drag that scrolled the list is no click
+                if (touchRef.current.moved) {
+                  touchRef.current.moved = false;
+                  e.preventDefault();
+                  return;
+                }
+                onOpen();
+              }}
+              onTouchStart={(e) => {
+                touchRef.current = { y: e.touches[0].clientY, moved: false };
+              }}
+              onTouchMove={(e) => {
+                const y = e.touches[0].clientY;
+                const dy = touchRef.current.y - y;
+                if (Math.abs(dy) > 4) touchRef.current.moved = true;
+                touchRef.current.y = y;
+                scrollContent(dy);
+              }}
               aria-label={`Edit ${block.name}`}
             />
           )}
