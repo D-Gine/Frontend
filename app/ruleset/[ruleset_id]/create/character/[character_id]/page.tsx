@@ -8,6 +8,8 @@ import { fieldLabel as abilityLabel, sortFields } from "@/components/TypedShower
 import { useTypes } from "@/components/TypedSetters/type_cache";
 import { useRulesetId } from "@/components/TypedSetters/ruleset_id";
 import { useEnumOptions } from "@/components/TypedSetters/enum_options";
+import { useEnumName } from "@/components/TypedShower/resolve";
+import { equipmentIcon } from "./equipment_icons";
 import { resolveDependency } from "@/components/TypedSetters/dependent_choices";
 import { SubmitError, submitCharacter } from "./submit";
 import { friendlyError } from "./friendly_errors";
@@ -352,6 +354,16 @@ function LevelItem({
   );
 }
 
+// The icon of an item of the equipment, from its name (weapon, armor, clothes...).
+function ItemIcon({ field }: { field: Field }) {
+  const sub = field.sub;
+  const isEnum = !!sub && (sub.base === "enum" || sub.base === "enum_tag");
+  const name = useEnumName(sub?.restrictions ?? {}, isEnum ? field.value : undefined, sub?.options);
+  if (!isEnum || !name) return null;
+  const Icon = equipmentIcon(name);
+  return <Icon className="sv-ico" size={16} strokeWidth={1.8} aria-hidden />;
+}
+
 function QuantityItem({ t, value }: { t: TypeLike; value: unknown }) {
   const fields = useDictionaryFields(t, value);
   const qty =
@@ -365,12 +377,15 @@ function QuantityItem({ t, value }: { t: TypeLike; value: unknown }) {
   return (
     <>
       <span className={qty.value === 1 ? "sv-qty sv-qty--one" : "sv-qty"}>×{String(qty.value)}</span>
-      {rest.map((f, i) => (
-        <React.Fragment key={f.key}>
-          {i > 0 && ", "}
-          <FieldValue field={f} />
-        </React.Fragment>
-      ))}
+      <span className="sv-item">
+        {rest.map((f, i) => (
+          <React.Fragment key={f.key}>
+            {i > 0 && ", "}
+            <ItemIcon field={f} />
+            <FieldValue field={f} />
+          </React.Fragment>
+        ))}
+      </span>
     </>
   );
 }

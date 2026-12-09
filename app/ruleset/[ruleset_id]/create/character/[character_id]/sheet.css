@@ -2261,3 +2261,19 @@ html[data-contrast="high"] .hero {
   line-height: 1.55;
   color: var(--ink);
 }
+
+/* ---- Equipment: a small icon in front of each item, by what it is ---- */
+.sv-ico { display: none; }
+.sheet-block[data-block="equipment"] .sv-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.sheet-block[data-block="equipment"] .sv-ico {
+  display: inline-block;
+  flex: none;
+  align-self: center;
+  color: var(--sheet-red);
+  opacity: .8;
+}
