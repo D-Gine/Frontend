@@ -117,6 +117,16 @@ const BLOCK_ICONS: Record<string, LucideIcon> = {
   proficiencies: Languages,
 };
 
+// Blocks whose title is plain text, without an icon.
+const NO_TITLE_ICON = new Set([
+  "equipment",
+  "features",
+  "proficiencies",
+  "saves",
+  "proficiency",
+  "inspiration",
+]);
+
 const ALIGNMENT_ICONS: [RegExp, LucideIcon][] = [
   [/lawful/i, Scale],
   [/chaotic/i, Wind],
@@ -134,6 +144,7 @@ const wordsOf = (text: string) =>
  */
 export function BlockIcon({ blockId, text = "" }: { blockId: string; text?: string }) {
   const words = wordsOf(text);
+  if (NO_TITLE_ICON.has(blockId)) return null;
   let Icon = BLOCK_ICONS[blockId];
   if (blockId === "alignment") {
     Icon = ALIGNMENT_ICONS.find(([re]) => words.some((w) => re.test(w)))?.[1] ?? Icon;
