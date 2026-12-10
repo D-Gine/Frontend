@@ -12,10 +12,11 @@ import { useEnumName } from "@/components/TypedShower/resolve";
 import { equipmentIcon } from "./equipment_icons";
 import { resolveDependency } from "@/components/TypedSetters/dependent_choices";
 import { SubmitError, submitCharacter } from "./submit";
+import { createThrottledSaver, saveCharacter } from "./save";
 import { friendlyError } from "./friendly_errors";
 import { type as TypeShape } from "@/components/TypedSetters/typed_setter.type";
-import { node, nodeList, adaptNode, getNodeValue, nodesToComponentMap } from "./node_type";
-import { Derived, previewDerived, readDerived } from "./preview";
+import { node, nodeList, adaptNode, getNodeValue, fillNodeValue, nodesToComponentMap } from "./node_type";
+import { Derived, StaticValueMap, previewDerived, readCharacter } from "./preview";
 import { FIELD_DEFAULTS, fieldSuggestions } from "./field_defaults";
 import { validateNode } from "./validate_node";
 import { getNextNode } from "./get_next_node";
@@ -1616,13 +1617,54 @@ export default function CharacterCreation({
   const [derived, setDerived] = useState<Derived>({});
   const [previewError, setPreviewError] = useState<string | null>(null);
 
-  // A character that was already started keeps what the rules computed for it:
-  // show it right away instead of waiting for the next validated step.
+  const staticValuesRef = useRef<StaticValueMap>({});
+  const dashboardBlocksRef = useRef(dashboard.blocks);
+  dashboardBlocksRef.current = dashboard.blocks;
+
+  // A character that was already started keeps its saved static components and
+  // what the rules computed for it: show them right away instead of waiting.
   useEffect(() => {
     if (!ruleset_id || !character_id) return;
     let cancelled = false;
-    readDerived(ruleset_id, character_id).then((d) => {
-      if (!cancelled && d) setDerived((prev) => (Object.keys(prev).length ? prev : d));
+    readCharacter(ruleset_id, character_id).then((loaded) => {
+      if (cancelled || !loaded) return;
+      staticValuesRef.current = loaded.staticValues;
+      setDerived((prev) =>
+        Object.keys(prev).length ? prev : loaded.dynamicComponents,
+      );
+      if (Object.keys(loaded.staticValues).length === 0) return;
+      setNodes((prev) => {
+        let changed = false;
+        const next: nodeList = { ...prev };
+        for (const [nid, n] of Object.entries(prev)) {
+          if (
+            Object.keys(n.comp).length === 0 &&
+            n.comp_id in loaded.staticValues
+          ) {
+            next[nid] = fillNodeValue(n, loaded.staticValues[n.comp_id]);
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+      setCommitted((prev) => {
+        const next = { ...prev };
+        let changed = false;
+        for (const b of dashboardBlocksRef.current) {
+          const f = b.free;
+          if (f && f.template_id in loaded.staticValues && next[f.node_id] === undefined) {
+            const adapted = adaptNode(f);
+            if (adapted) {
+              next[f.node_id] = fillNodeValue(
+                adapted.node,
+                loaded.staticValues[f.template_id],
+              ).comp;
+              changed = true;
+            }
+          }
+        }
+        return changed ? next : prev;
+      });
     });
     return () => {
       cancelled = true;
@@ -1654,6 +1696,24 @@ export default function CharacterCreation({
     return (text ?? "").trim();
   };
   const characterName = nameOf(committed);
+  const nameNodeIdRef = useRef<string | undefined>(undefined);
+  nameNodeIdRef.current = nameNodeId;
+
+  const throttledSave = useMemo(
+    () =>
+      createThrottledSaver<nodeList>((latestNodes) => {
+        if (!ruleset_id || !character_id) return;
+        const nid = nameNodeIdRef.current;
+        const comp = nid ? latestNodes[nid]?.comp : undefined;
+        const text = comp
+          ? Object.values(comp).find((v): v is string => typeof v === "string")
+          : undefined;
+        return saveCharacter(ruleset_id, character_id, (text ?? "").trim(), latestNodes);
+      }),
+    [ruleset_id, character_id],
+  );
+
+  useEffect(() => () => throttledSave.cancel(), [throttledSave]);
   // Steps of the path validated so far (what the preview is computed from).
   const validatedRef = useRef<string[]>([]);
 
@@ -1692,7 +1752,11 @@ export default function CharacterCreation({
           alert("no first node returned");
           return;
         }
-        setNodes((prev) => ({ ...prev, [adapted.id]: adapted.node }));
+        const initialNode =
+          adapted.node.comp_id in staticValuesRef.current
+            ? fillNodeValue(adapted.node, staticValuesRef.current[adapted.node.comp_id])
+            : adapted.node;
+        setNodes((prev) => ({ ...prev, [adapted.id]: initialNode }));
         setCurrentNode(adapted.id);
         setCurrentPath([adapted.id]);
       } catch (e) {
@@ -1785,20 +1849,36 @@ export default function CharacterCreation({
         if (next[f.node_id]) continue;
         const adapted = adaptNode(f);
         if (!adapted) continue;
-        const name = adapted.node.component_types[0]?.name;
-        const start = FIELD_DEFAULTS[f.template_id];
-        if (name && start !== undefined) adapted.node.comp = { [name]: start };
-        next[adapted.id] = adapted.node;
+        if (f.template_id in staticValuesRef.current) {
+          next[adapted.id] = fillNodeValue(
+            adapted.node,
+            staticValuesRef.current[f.template_id],
+          );
+        } else {
+          const name = adapted.node.component_types[0]?.name;
+          const start = FIELD_DEFAULTS[f.template_id];
+          if (name && start !== undefined) adapted.node.comp = { [name]: start };
+          next[adapted.id] = adapted.node;
+        }
       }
       return next;
     });
     setCommitted((prev) => {
       const next = { ...prev };
       for (const f of free) {
-        const start = FIELD_DEFAULTS[f.template_id];
-        const name = adaptNode(f)?.node.component_types[0]?.name;
-        if (next[f.node_id] === undefined && name && start !== undefined)
-          next[f.node_id] = { [name]: start };
+        if (next[f.node_id] !== undefined) continue;
+        const adapted = adaptNode(f);
+        if (!adapted) continue;
+        if (f.template_id in staticValuesRef.current) {
+          next[f.node_id] = fillNodeValue(
+            adapted.node,
+            staticValuesRef.current[f.template_id],
+          ).comp;
+        } else {
+          const start = FIELD_DEFAULTS[f.template_id];
+          const name = adapted.node.component_types[0]?.name;
+          if (name && start !== undefined) next[f.node_id] = { [name]: start };
+        }
       }
       return next;
     });
@@ -1833,10 +1913,12 @@ export default function CharacterCreation({
   const closeModal = () => {
     const fid = modalBlock?.free?.node_id;
     if (fid && nodes[fid] && nodes[fid].comp !== committed[fid]) {
-      setNodes((prev) => ({
-        ...prev,
-        [fid]: { ...prev[fid], comp: committed[fid] ?? {} },
-      }));
+      const next = {
+        ...nodes,
+        [fid]: { ...nodes[fid], comp: committed[fid] ?? {} },
+      };
+      setNodes(next);
+      throttledSave.trigger(next);
     }
     setStepError(null);
     setOpenBlock(null);
@@ -1866,18 +1948,19 @@ export default function CharacterCreation({
     if (index !== -1) validatedRef.current = currentPath.slice(0, index);
     if (index !== -1 && index < currentPath.length - 1) {
       const kept = currentPath.slice(0, index + 1);
-      setNodes((prev) => {
-        const next: nodeList = {};
-        for (const k of kept) next[k] = prev[k];
-        for (const fid of freeNodeIds) if (prev[fid]) next[fid] = prev[fid];
-        next[nid] = { ...prev[nid], comp, next: null };
-        return next;
-      });
+      const next: nodeList = {};
+      for (const k of kept) next[k] = nodes[k];
+      for (const fid of freeNodeIds) if (nodes[fid]) next[fid] = nodes[fid];
+      next[nid] = { ...nodes[nid], comp, next: null };
+      setNodes(next);
+      throttledSave.trigger(next);
       setCurrentPath(kept);
       setCurrentNode(nid);
       return;
     }
-    setNodes((prev) => ({ ...prev, [nid]: { ...prev[nid], comp } }));
+    const next = { ...nodes, [nid]: { ...nodes[nid], comp } };
+    setNodes(next);
+    throttledSave.trigger(next);
   };
 
   // Saves the validated steps as a draft and shows what the rules compute from
@@ -1930,6 +2013,8 @@ export default function CharacterCreation({
         setPathNodes,
         setCurrentNode,
         setCurrentPath,
+        "node_id",
+        staticValuesRef.current,
       );
       if (ok) {
         clearError(currentNode);
@@ -2101,18 +2186,7 @@ export default function CharacterCreation({
         cursor = cursor.next;
       }
 
-      const withGeneratedValue = (n: node, val: unknown): node => {
-        if (val === undefined) return n;
-        const types = n.component_types ?? [];
-        if (types.length === 1) {
-          const key = types[0].name ?? types[0].base ?? "Value";
-          return { ...n, comp: { [key]: val } };
-        }
-        return {
-          ...n,
-          comp: val && typeof val === "object" ? (val as Record<string, any>) : {},
-        };
-      };
+      const withGeneratedValue = fillNodeValue;
 
       const nextNodes: nodeList = {};
       const nextCommitted: Record<string, node["comp"]> = { ...committed };
@@ -2205,6 +2279,7 @@ export default function CharacterCreation({
 
       setCommitted(nextCommitted);
       setNodes(nextNodes);
+      throttledSave.trigger(nextNodes);
       setCurrentPath(path);
       setCurrentNode(path[path.length - 1]);
       validatedRef.current = path;
