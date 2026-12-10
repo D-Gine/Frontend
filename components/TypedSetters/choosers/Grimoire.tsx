@@ -85,8 +85,8 @@ export default function Grimoire({ options, selected, count, title, onChange }: 
     return groups.every((g) => !filters[g.label] || facts.get(o.key)?.[g.label] === filters[g.label]);
   });
 
-  const focused = options.find((o) => o.key === focusKey);
-  const searchable = options.length > 8;
+  const focused = options.find((o) => o.key === focusKey) ?? (count === 1 ? picked[0] : undefined);
+  const searchable = options.length > (count === 1 ? 12 : 8);
   // nothing to read about the cards (e.g. a list of items): a card just toggles
   const hasText = options.some((o) => o.description);
 
@@ -113,9 +113,11 @@ export default function Grimoire({ options, selected, count, title, onChange }: 
   return (
     <div className="gr">
       <div className="gr-tray" aria-label={`${title}: ${picked.length} of ${count} chosen`}>
-        <span className="gr-count">
-          {title} · {picked.length}/{count}
-        </span>
+        {count > 1 && (
+          <span className="gr-count">
+            {title} · {picked.length}/{count}
+          </span>
+        )}
         {Array.from({ length: count }, (_, i) => {
           const o = picked[i];
           return o ? (

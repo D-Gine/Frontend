@@ -76,7 +76,10 @@ export default function EnumSetter({
     asked === "slides" && !illustrated
       ? "cards"
       : (asked ?? (illustrated ? "slides" : choices.length > 12 ? "grimoire" : "cards"));
-  const grimoire = display === "grimoire";
+  // Tiles only show the start of a text: choices that have one to read (alignments,
+  // paths...) are listed like the spells, with the full text of the focused one beside.
+  const grimoire =
+    display === "grimoire" || (display === "cards" && choices.some((option) => option.description));
   const Chooser = getChooser(display);
   const picked = invalid ? undefined : choices.find((option) => sameValue(option, value));
 
