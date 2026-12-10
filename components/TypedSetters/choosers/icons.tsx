@@ -4,6 +4,7 @@ import {
   Brain,
   Cat,
   Clover,
+  Compass,
   Crown,
   Droplets,
   Dumbbell,
@@ -32,7 +33,9 @@ import {
   Swords,
   Target,
   VenetianMask,
+  Scale,
   Wand,
+  Wind,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -169,10 +172,28 @@ export function OptionIcon({ icon, label }: { icon?: string; label: string }) {
       ) : icon && IMAGE.test(icon) ? (
         <img src={icon} alt="" />
       ) : (
-        icon || label.charAt(0).toUpperCase()
+        <Fallback label={label} icon={icon} />
       )}
     </span>
   );
+}
+
+// Without any illustration: the axis of an alignment, else the initials of the name
+// ("Path of the Berserker" → PB), which tell the tiles of a list apart.
+const AXIS_ICONS: [RegExp, LucideIcon][] = [
+  [/^lawful\b/i, Scale],
+  [/^chaotic\b/i, Wind],
+  [/^(true )?neutral\b/i, Compass],
+];
+const SMALL_WORDS = new Set(["of", "the", "a", "an", "and", "de", "du", "des"]);
+
+function Fallback({ label, icon }: { label: string; icon?: string }) {
+  const Axis = AXIS_ICONS.find(([re]) => re.test(label.trim()))?.[1];
+  if (Axis) return <Axis size={28} strokeWidth={1.6} />;
+  if (icon && icon.length > 2) return <>{icon}</>;
+  const words = label.split(/[^A-Za-z0-9]+/).filter((w) => w && !SMALL_WORDS.has(w.toLowerCase()));
+  const initials = (words.length > 1 ? words.slice(0, 2) : words).map((w) => w.charAt(0)).join("");
+  return <>{(initials || label.charAt(0)).toUpperCase()}</>;
 }
 
 // A small icon for each trait of the SRD races; a keyword catches the others.

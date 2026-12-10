@@ -21,6 +21,7 @@ export default function OptionTile({
       aria-checked={selected}
       tabIndex={focusable ? 0 : -1}
       className="ts-tile"
+      title={option.description ? summaryOf(option.description) : undefined}
       onClick={onSelect}
     >
       <OptionIcon icon={option.icon} label={option.label} />
