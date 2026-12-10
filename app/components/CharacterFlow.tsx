@@ -7,7 +7,7 @@ import {
   type NodeProps,
 } from "@grafloria/react";
 import { TypeComponents } from "@/components/TypedSetters/utils";
-import type { node, nodeList } from "@/app/ruleset/[id]/create/character/node_type"; // adapt path
+import type { node, nodeList } from "@/app/ruleset/[ruleset_id]/create/character/[character_id]/node_type"; // adapt path
 
 export const NODE_W = 520;
 export const NODE_GAP = 620;
@@ -109,12 +109,12 @@ function PlayerCard({ id, node: model }: NodeProps<Record<string, never>>) {
 
         <ul ref={fieldsRef} className="rpg-fields">
           {n.component_types.map((v, i) => {
-            const Component = TypeComponents[v.type];
+            const Component = TypeComponents[v.base];
             return (
               <li key={`${i}-${v.name}`} className="rpg-field">
                 <div className="rpg-field-label">
-                  <span className="rpg-glyph">{GLYPH[v.type] ?? "✦"}</span>
-                  <span className="font-cinzel">{v.name}</span>
+                  <span className="rpg-glyph">{GLYPH[v.base] ?? "✦"}</span>
+                  <span className="font-cinzel">{v.name ?? v.base}</span>
                 </div>
                 <div className="rpg-field-body">
                   {Component ? (
@@ -124,7 +124,7 @@ function PlayerCard({ id, node: model }: NodeProps<Record<string, never>>) {
                       type_interface={v}
                     />
                   ) : (
-                    <p className="text-sm italic">Unsupported type: {String(v.type)}</p>
+                    <p className="text-sm italic">Unsupported type: {String(v.base)}</p>
                   )}
                 </div>
               </li>

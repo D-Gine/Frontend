@@ -55,8 +55,8 @@ function DictionaryText({
           <span key={field} className="block">
             {!single && <>{field}: </>}
             <ValueText
-              type={iface.type}
-              metadata={iface.metadata}
+              type={iface.base}
+              metadata={iface.restrictions}
               value={dict[field]}
               stacked={single}
             />
@@ -72,8 +72,8 @@ function DictionaryText({
           {i > 0 && ", "}
           {field}:{" "}
           <ValueText
-            type={iface.type}
-            metadata={iface.metadata}
+            type={iface.base}
+            metadata={iface.restrictions}
             value={dict[field]}
           />
         </React.Fragment>
@@ -100,8 +100,8 @@ function ListText({
         {items.map((item, i) => (
           <span key={i} className="block">
             <ValueText
-              type={nested.type}
-              metadata={nested.metadata}
+              type={nested.base}
+              metadata={nested.restrictions}
               value={item}
             />
           </span>
@@ -115,8 +115,8 @@ function ListText({
         <React.Fragment key={i}>
           {i > 0 && " ; "}
           <ValueText
-            type={nested.type}
-            metadata={nested.metadata}
+            type={nested.base}
+            metadata={nested.restrictions}
             value={item}
           />
         </React.Fragment>
