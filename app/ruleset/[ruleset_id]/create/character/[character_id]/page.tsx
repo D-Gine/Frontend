@@ -2327,15 +2327,17 @@ export default function CharacterCreation({
                 <HeroActionsContext.Provider
                   value={
                     <>
-                      <button
-                        type="button"
-                        className="btn sheet-forge-btn disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
-                        onClick={forge}
-                        disabled={!canForge || advancing}
-                        title={canForge ? undefined : todo.map((t) => t.label).join(" · ")}
-                      >
-                        Forge Character
-                      </button>
+                      <span className={cx("sheet-forge-wrap", canForge && !advancing && "is-ready")}>
+                        <button
+                          type="button"
+                          className="btn sheet-forge-btn disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
+                          onClick={forge}
+                          disabled={!canForge || advancing}
+                          title={canForge ? undefined : todo.map((t) => t.label).join(" · ")}
+                        >
+                          Forge Character
+                        </button>
+                      </span>
                       <button
                         type="button"
                         className="btn sheet-generate-btn disabled:cursor-not-allowed disabled:opacity-50"
@@ -2352,7 +2354,7 @@ export default function CharacterCreation({
                     block={blockById.get(block.id) ?? block}
                     nodes={nodes}
                     derived={derived}
-                    active={block.id === activeBlockId}
+                    active={!canForge && block.id === activeBlockId}
                     errors={errorsByBlock[block.id] ?? []}
                     onOpen={() => {
                       setStepError(null);

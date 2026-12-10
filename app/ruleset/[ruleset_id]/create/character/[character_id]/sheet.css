@@ -2564,3 +2564,14 @@ html[data-contrast="high"] .hero {
 .sheet-modal[data-block="level"] .sheet-field-body .ts-icon-btn,
 .sheet-modal[data-block="abilities"] .sheet-field-body .ts-icon-btn { border-color: var(--sheet-gold); background: #fffdf6; }
 .sheet-modal .sheet-field-body .ts-icon-btn:hover:not(:disabled) { border-color: var(--sheet-red); color: var(--sheet-red); }
+
+/* everything is filled: the Forge button is the one to press (the glow is on the wrapper, the button is clipped) */
+.sheet-forge-wrap { display: inline-flex; }
+@keyframes sheet-forge-glow {
+  0%, 100% { filter: drop-shadow(0 0 2px color-mix(in srgb, var(--sheet-red) 50%, transparent)); }
+  50%      { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--sheet-red) 90%, transparent)); }
+}
+.sheet-forge-wrap.is-ready { animation: sheet-forge-glow 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .sheet-forge-wrap.is-ready { animation: none; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--sheet-red) 70%, transparent)); }
+}
