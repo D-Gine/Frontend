@@ -83,7 +83,7 @@ export default async function RuleSetPage({
           </div>
 
           <h1 className="font-cinzel mb-2 text-[clamp(28px,5vw,48px)] font-black uppercase tracking-[4px] text-[color:var(--accent-strong)]">
-            {ruleset.name}
+            Characters
           </h1>
 
           {/* Sub-ornament */}

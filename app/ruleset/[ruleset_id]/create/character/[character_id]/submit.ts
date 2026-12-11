@@ -1,7 +1,23 @@
 import { getNodeValue, nodeList } from "./node_type";
 
-// The API answers errors as { error: "..." } or, for validation errors, as a
-// map { node_id: message }.
+export class SubmitError extends Error {
+  constructor(
+    message: string,
+    readonly fields: Record<string, string> = {},
+  ) {
+    super(message);
+  }
+}
+
+function fieldErrors(body: unknown): Record<string, string> {
+  if (!body || typeof body !== "object") return {};
+  const b = body as Record<string, unknown>;
+  if (typeof b.error === "string") return {};
+  return Object.fromEntries(
+    Object.entries(b).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+  );
+}
+
 function errorMessage(body: unknown, status: number): string {
   if (body && typeof body === "object") {
     const b = body as Record<string, unknown>;
@@ -12,7 +28,6 @@ function errorMessage(body: unknown, status: number): string {
   return `Failed to create the character (HTTP ${status})`;
 }
 
-// Creates the character then submits the values of the nodes of the path.
 export async function submitCharacter(
   character_id: string,
   ruleset_id: string,
@@ -30,9 +45,9 @@ export async function submitCharacter(
   const resp = await fetch(`/api/${ruleset_id}/character/${character_id}/submit`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: character_name, description: description, node_values }),
+    body: JSON.stringify({ name: character_name, description, node_values }),
   });
   const body = await resp.json().catch(() => ({}));
-  if (!resp.ok) throw new Error(errorMessage(body, resp.status));
+  if (!resp.ok) throw new SubmitError(errorMessage(body, resp.status), fieldErrors(body));
   return body as { id: string };
 }

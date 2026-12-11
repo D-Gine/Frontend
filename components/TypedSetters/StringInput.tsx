@@ -1,8 +1,13 @@
 "use client";
 
+import { useId } from "react";
 import { TypedSetter } from "./typed_setter.type";
 import { useTypeValidation } from "./use_type_validation";
+import GenerateButton from "./GenerateButton";
+import "./setters.css";
 
+// Text field. When the restrictions hold `suggestions` they are offered as the
+// player types, but any text can be written.
 export default function StringSetter({
   setter,
   component,
@@ -10,55 +15,47 @@ export default function StringSetter({
   components,
   skipValidation,
 }: TypedSetter) {
-  const fieldName = type_interface.name ?? type_interface.base;
+  const { base, restrictions = {} } = type_interface;
+  const name = type_interface.name ?? base;
+  const listId = useId();
+  const suggestions: string[] = Array.isArray(restrictions.suggestions)
+    ? restrictions.suggestions
+    : [];
   const validationError = useTypeValidation(
     type_interface.type_id,
-    component[fieldName],
+    component[name],
     components,
     skipValidation,
   );
-
   return (
-    <div className="flex flex-col gap-1">
-      <label className="flex flex-row justify-between text-[rgba(250,220,150,0.5)]">
-      <p className="mt-3">
-        enter <span className="font-bold">{fieldName}:</span>
-      </p>
-      <input
-        type="text"
-        placeholder="-"
-        style={{
-          width: "50%",
-          padding: "12px 16px 12px 44px",
-          background: "rgba(10,8,5,0.6)",
-          border: "1px solid rgba(139,115,85,0.4)",
-          borderRadius: "4px",
-          color: "#e8d5a3",
-          fontSize: "14px",
-          fontFamily: "'Crimson Text', Georgia, serif",
-          outline: "none",
-          transition: "all 0.3s",
-          boxSizing: "border-box",
-        }}
-        onFocus={(e) => {
-          e.target.style.borderColor = "rgba(201,163,90,0.8)";
-          e.target.style.boxShadow =
-            "0 0 20px rgba(201,163,90,0.15), inset 0 0 10px rgba(0,0,0,0.3)";
-        }}
-        onBlur={(e) => {
-          e.target.style.borderColor = "rgba(139,115,85,0.4)";
-          e.target.style.boxShadow = "none";
-        }}
-        maxLength={type_interface.restrictions?.max}
-        onChange={(e) =>
-          setter({ ...component, [fieldName]: e.target.value })
-        }
+    <>
+      <GenerateButton
+        typeId={type_interface.type_id}
+        components={components}
+        onGenerated={(value) => setter({ ...component, [name]: value })}
       />
-      {/* TODO make a good custom component */}
-      </label>
-      {validationError && (
-        <span className="text-xs italic text-red-400">{validationError}</span>
+      <input
+        className="ts-input"
+        type="text"
+        aria-label={name}
+        placeholder="—"
+        value={component[name] ?? ""}
+        maxLength={restrictions.max ?? restrictions.max_length}
+        list={suggestions.length > 0 ? listId : undefined}
+        onChange={(e) => setter({ ...component, [name]: e.target.value })}
+      />
+      {suggestions.length > 0 && (
+        <datalist id={listId}>
+          {suggestions.map((text) => (
+            <option key={text} value={text} />
+          ))}
+        </datalist>
       )}
-    </div>
+      {validationError && (
+        <p className="ts-note ts-note--error" role="alert">
+          {validationError}
+        </p>
+      )}
+    </>
   );
 }

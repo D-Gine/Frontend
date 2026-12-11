@@ -1,6 +1,7 @@
 import { Dispatch } from "react";
 import { API_URL } from "@/constants/api_url";
-import { nodeList, adaptNode, getNodeValue } from "./node_type";
+import { nodeList, adaptNode, getNodeValue, fillNodeValue } from "./node_type";
+import { EQUIPMENT_TEMPLATE, fixedEquipment } from "./equipment_defaults";
 
 function buildTree(ids: string[], nodeKey: string) {
   let tree: any = undefined;
@@ -19,6 +20,7 @@ export async function getNextNode(
   setCurrentNode: Dispatch<string | undefined>,
   setCurrentPath: Dispatch<string[]>,
   nodeKey: string = "node_id",
+  staticValues?: Record<string, unknown>,
 ): Promise<boolean> {
   const currentIndex = currentPath.indexOf(currentNode);
   const pathUntilCurrent = currentPath.slice(0, currentIndex + 1);
@@ -59,9 +61,18 @@ export async function getNextNode(
       });
       return false;
     }
-    const { id: nextId, node: nextNode } = adapted;
+    const { id: nextId } = adapted;
+    let nextNode = adapted.node;
     const kept: nodeList = {};
     for (const nid of pathUntilCurrent) kept[nid] = nodes[nid];
+
+    if (staticValues && nextNode.comp_id in staticValues) {
+      nextNode = fillNodeValue(nextNode, staticValues[nextNode.comp_id]);
+    } else if (nextNode.comp_id === EQUIPMENT_TEMPLATE) {
+      const items = fixedEquipment(kept, pathUntilCurrent);
+      const name = nextNode.component_types[0]?.name;
+      if (items && name) nextNode.comp = { [name]: { items } };
+    }
 
     setNodes({
       ...kept,
