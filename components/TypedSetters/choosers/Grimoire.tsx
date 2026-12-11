@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 import { Check, Plus, Search, X } from "lucide-react";
 import "../setters.css";
+import { ReadOnlyContext } from "../read_only";
 import OptionDetail from "./OptionDetail";
 import { parseDescription } from "./description";
 import { cleanLabel, sameValue, type Option } from "./types";
@@ -65,6 +66,7 @@ export default function Grimoire({ options, selected, count, title, onChange }: 
     return found.slice(0, 2);
   }, [options, facts]);
 
+  const readOnly = useContext(ReadOnlyContext);
   const picked = selected
     .map((v) => options.find((o) => sameValue(o, v)))
     .filter((o): o is Option => !!o);
@@ -77,7 +79,9 @@ export default function Grimoire({ options, selected, count, title, onChange }: 
     else if (!full) onChange([...picked.map((p) => p.value), o.value]);
   };
 
-  const shown = options.filter((o) => {
+  // reading a character: only what was chosen is listed
+  const listed = readOnly ? [...new Map(picked.map((o) => [o.key, o])).values()] : options;
+  const shown = listed.filter((o) => {
     if (query) {
       const text = norm(`${cleanLabel(o.label)} ${parseDescription(o.description).summary}`);
       if (!text.includes(norm(query))) return false;
@@ -86,11 +90,11 @@ export default function Grimoire({ options, selected, count, title, onChange }: 
   });
 
   const focused = options.find((o) => o.key === focusKey) ?? (count === 1 ? picked[0] : undefined);
-  const searchable = options.length > (count === 1 ? 12 : 8);
+  const searchable = listed.length > (count === 1 ? 12 : 8);
   // nothing to read about the cards (e.g. a list of items): a card just toggles
   const hasText = options.some((o) => o.description);
 
-  const footer = focused && (
+  const footer = focused && !readOnly && (
     <button
       type="button"
       className="ts-slide-choose gr-choose"
@@ -112,6 +116,7 @@ export default function Grimoire({ options, selected, count, title, onChange }: 
 
   return (
     <div className="gr">
+      {!readOnly && (
       <div className="gr-tray" aria-label={`${title}: ${picked.length} of ${count} chosen`}>
         {count > 1 && (
           <span className="gr-count">
@@ -141,6 +146,7 @@ export default function Grimoire({ options, selected, count, title, onChange }: 
           );
         })}
       </div>
+      )}
 
       {(searchable || groups.length > 0) && (
         <div className="gr-toolbar">
@@ -189,12 +195,13 @@ export default function Grimoire({ options, selected, count, title, onChange }: 
             const level = facts.get(o.key)?.Level;
             return (
               <li key={o.key} className={`gr-tile${on ? " gr-tile--picked" : ""}${focusKey === o.key ? " gr-tile--focus" : ""}`}>
-                <button type="button" className="gr-tile-main" onClick={() => (hasText ? setFocusKey(o.key) : toggle(o))}>
+                <button type="button" className="gr-tile-main" onClick={() => (hasText || readOnly ? setFocusKey(o.key) : toggle(o))}>
                   <span className="gr-tile-name">{cleanLabel(o.label)}</span>
                   {(parseDescription(o.description).summary || level) && (
                     <span className="gr-tile-sub">{parseDescription(o.description).summary || level}</span>
                   )}
                 </button>
+                {!readOnly && (
                 <button
                   type="button"
                   className="gr-tile-pick"
@@ -205,10 +212,11 @@ export default function Grimoire({ options, selected, count, title, onChange }: 
                 >
                   {on ? <Check size={14} strokeWidth={3} aria-hidden /> : <Plus size={14} strokeWidth={3} aria-hidden />}
                 </button>
+                )}
               </li>
             );
           })}
-          {shown.length === 0 && <li className="gr-empty">Nothing matches.</li>}
+          {shown.length === 0 && <li className="gr-empty">{readOnly ? "Nothing chosen." : "Nothing matches."}</li>}
         </ul>
 
         {hasText && (
@@ -216,7 +224,7 @@ export default function Grimoire({ options, selected, count, title, onChange }: 
             {focused ? (
               <OptionDetail option={focused} footer={footer} />
             ) : (
-              <p className="ts-note gr-hint">Select a card to read it, then choose it.</p>
+              <p className="ts-note gr-hint">{readOnly ? "Select a card to read it." : "Select a card to read it, then choose it."}</p>
             )}
           </aside>
         )}

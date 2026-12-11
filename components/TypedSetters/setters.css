@@ -698,3 +698,10 @@
 .ts-ability .ts-stepper-value { min-height: 36px; width: 3.6rem; }
 .ts-ability .ts-icon-btn { width: 32px; min-height: 32px; }
 .ts-ability-mod b { font-size: 1.35rem; }
+
+/* reading a character: nothing can be changed, the texts can be read */
+.ts-readonly input,
+.ts-readonly select,
+.ts-readonly textarea { pointer-events: none; }
+.ts-readonly .ts-slide-choose,
+.ts-readonly .ts-tile-check { display: none; }

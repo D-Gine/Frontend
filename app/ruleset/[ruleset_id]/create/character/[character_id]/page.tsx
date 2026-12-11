@@ -18,6 +18,7 @@ import { type as TypeShape } from "@/components/TypedSetters/typed_setter.type";
 import { node, nodeList, adaptNode, getNodeValue, fillNodeValue, nodesToComponentMap } from "./node_type";
 import { Derived, StaticValueMap, previewDerived, readCharacter, readSavedCharacter } from "./preview";
 import { SheetModeContext } from "./sheet_mode";
+import { ReadOnlyContext } from "@/components/TypedSetters/read_only";
 import { FIELD_DEFAULTS, fieldSuggestions } from "./field_defaults";
 import { validateNode } from "./validate_node";
 import { getNextNode } from "./get_next_node";
@@ -716,7 +717,7 @@ function BlockCard({
   active: boolean;
   errors: string[];
   onOpen: () => void;
-  // a forged character: every block shows what it holds, nothing opens
+  // a forged character: every block shows what it holds and opens to be read
   readOnly?: boolean;
 }) {
   const loaded = getBlockNodes(block, nodes);
@@ -940,7 +941,7 @@ function BlockCard({
               )}
             </ul>
           )}
-          {loaded.length > 0 && !readOnly && (
+          {loaded.length > 0 && (
             <button
               className="sheet-block-open"
               onClick={(e) => {
@@ -962,7 +963,7 @@ function BlockCard({
                 touchRef.current.y = y;
                 scrollContent(dy);
               }}
-              aria-label={`Edit ${block.name}`}
+              aria-label={`${readOnly ? "Read" : "Edit"} ${block.name}`}
             />
           )}
         </>
@@ -1344,6 +1345,7 @@ function BlockModal({
   onOpenBlock,
   themeStyle,
   errors,
+  readOnly = false,
 }: {
   block: Block;
   nodes: nodeList;
@@ -1361,6 +1363,8 @@ function BlockModal({
   needs: { block_id: string; name: string }[];
   onOpenBlock: (blockId: string) => void;
   errors: Record<string, string>;
+  // a forged character: the values can be read, not changed
+  readOnly?: boolean;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const unlockedNodes = getBlockNodes(block, nodes);
@@ -1515,13 +1519,19 @@ function BlockModal({
               {!hasTabs && !repeatsBlockTitle(n.name, block.name) && (
                 <h3 className="sheet-node-title">{n.name}</h3>
               )}
-              <NodeForm
-                nid={activeNid}
-                n={formNode ?? n}
-                inputs={block.inputs}
-                components={componentsMap}
-                onChange={(comp) => setNodeComp(activeNid, comp)}
-              />
+              <ReadOnlyContext.Provider value={readOnly}>
+                <div className={cx(readOnly && "ts-readonly")}>
+                  <NodeForm
+                    nid={activeNid}
+                    n={formNode ?? n}
+                    inputs={block.inputs}
+                    components={componentsMap}
+                    onChange={(comp) => {
+                      if (!readOnly) setNodeComp(activeNid, comp);
+                    }}
+                  />
+                </div>
+              </ReadOnlyContext.Provider>
               {block.id === "level" && <LevelNotes />}
               {errors[activeNid] && (
                 <p className="sheet-field-error" role="alert">
@@ -1553,7 +1563,11 @@ function BlockModal({
                   {friendlyError(error)}
                 </p>
               )}
-              {isFree ? (
+              {readOnly ? (
+                <button className="btn sheet-advance" onClick={onClose}>
+                  Close
+                </button>
+              ) : isFree ? (
                 <button
                   className="btn sheet-advance"
                   onClick={() => onFree(activeNid)}
@@ -2500,6 +2514,7 @@ export default function CharacterCreation({
           }}
           themeStyle={themeStyle}
           errors={nodeErrors}
+          readOnly={viewing}
         />
       )}
     </div>

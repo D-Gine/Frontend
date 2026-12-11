@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { useRulesetId } from "./ruleset_id";
+import { ReadOnlyContext } from "./read_only";
 import { useInsideGenerate } from "./generate_scope";
 import "./setters.css";
 
@@ -21,8 +22,9 @@ export default function GenerateButton({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inside = useInsideGenerate();
+  const readOnly = useContext(ReadOnlyContext);
 
-  if (inside || !rulesetId || !typeId) {
+  if (readOnly || inside || !rulesetId || !typeId) {
     return null;
   }
 

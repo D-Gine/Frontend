@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useContext, useEffect } from "react";
 import { useParams } from "next/navigation";
 import { X } from "lucide-react";
 import { getListLayout } from "./lists";
@@ -13,6 +13,7 @@ import { useRulesetId } from "./ruleset_id";
 import { asValues, resolveDependency, takenElsewhere } from "./dependent_choices";
 import { useTypeValidation } from "./use_type_validation";
 import GenerateButton from "./GenerateButton";
+import { ReadOnlyContext } from "./read_only";
 import { NestedGenerate } from "./generate_scope";
 import "./setters.css";
 
@@ -27,6 +28,7 @@ export default function ListSetter({
   const { base, restrictions = {}, item } = type_interface;
   const name = type_interface.name ?? base;
   const params = useParams<{ ruleset_id: string }>();
+  const readOnly = useContext(ReadOnlyContext);
   const validationError = useTypeValidation(
     type_interface.type_id,
     component[name],
@@ -142,7 +144,7 @@ export default function ListSetter({
       />
     );
 
-    if (!variable || items.length <= minLength) {
+    if (readOnly || !variable || items.length <= minLength) {
       return element;
     }
 
@@ -164,7 +166,7 @@ export default function ListSetter({
   const variable = fixed === undefined;
   const canAdd = maxLength === undefined || items.length < maxLength;
   const controls =
-    variable && canAdd ? (
+    variable && canAdd && !readOnly ? (
       <div className="ts-list-actions" style={{ display: "flex", gap: "0.5rem", marginTop: "0.5rem" }}>
         <button
           type="button"
