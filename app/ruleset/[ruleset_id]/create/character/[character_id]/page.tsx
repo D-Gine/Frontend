@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { TypeComponents } from "@/components/TypedSetters/utils";
@@ -16,7 +16,8 @@ import { createThrottledSaver, saveCharacter } from "./save";
 import { friendlyError } from "./friendly_errors";
 import { type as TypeShape } from "@/components/TypedSetters/typed_setter.type";
 import { node, nodeList, adaptNode, getNodeValue, fillNodeValue, nodesToComponentMap } from "./node_type";
-import { Derived, StaticValueMap, previewDerived, readCharacter } from "./preview";
+import { Derived, StaticValueMap, previewDerived, readCharacter, readSavedCharacter } from "./preview";
+import { SheetModeContext } from "./sheet_mode";
 import { FIELD_DEFAULTS, fieldSuggestions } from "./field_defaults";
 import { validateNode } from "./validate_node";
 import { getNextNode } from "./get_next_node";
@@ -707,6 +708,7 @@ function BlockCard({
   active,
   errors,
   onOpen,
+  readOnly = false,
 }: {
   block: Block;
   nodes: nodeList;
@@ -714,13 +716,15 @@ function BlockCard({
   active: boolean;
   errors: string[];
   onOpen: () => void;
+  // a forged character: every block shows what it holds, nothing opens
+  readOnly?: boolean;
 }) {
   const loaded = getBlockNodes(block, nodes);
   const derivedRows = getDerivedRows(block, derived);
   const zero = loaded.length === 0 && derivedRows.length === 0 && ZERO_BLOCK_IDS.includes(block.id);
   // the skills are listed from the start, before the base stats give them a value
   const skillsFromStart = block.id === "skills";
-  const unlocked = loaded.length > 0 || derivedRows.length > 0 || zero || skillsFromStart;
+  const unlocked = readOnly || loaded.length > 0 || derivedRows.length > 0 || zero || skillsFromStart;
   const [contentRef, clipped] = useClipped<HTMLElement>();
   // the button that covers the block takes the wheel and the touch: they scroll the list under it
   const touchRef = useRef({ y: 0, moved: false });
@@ -936,7 +940,7 @@ function BlockCard({
               )}
             </ul>
           )}
-          {loaded.length > 0 && (
+          {loaded.length > 0 && !readOnly && (
             <button
               className="sheet-block-open"
               onClick={(e) => {
@@ -1594,6 +1598,7 @@ export default function CharacterCreation({
 }) {
   const { ruleset_id, character_id } = React.use(params);
   const router = useRouter();
+  const viewing = useContext(SheetModeContext) === "view";
 
   const [dashboard, setDashboard] = useState<Dashboard>({
     grafloria: {},
@@ -1616,6 +1621,7 @@ export default function CharacterCreation({
   // Values computed by the rules from the steps validated so far.
   const [derived, setDerived] = useState<Derived>({});
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [viewError, setViewError] = useState<string | null>(null);
 
   const staticValuesRef = useRef<StaticValueMap>({});
   const dashboardBlocksRef = useRef(dashboard.blocks);
@@ -1624,7 +1630,40 @@ export default function CharacterCreation({
   // A character that was already started keeps its saved static components and
   // what the rules computed for it: show them right away instead of waiting.
   useEffect(() => {
-    if (!ruleset_id || !character_id) return;
+    if (!ruleset_id || !character_id || !viewing) return;
+    let cancelled = false;
+    readSavedCharacter(ruleset_id, character_id).then((saved) => {
+      if (cancelled) return;
+      if (!saved) {
+        setViewError("This character could not be read.");
+        return;
+      }
+      const next: nodeList = {};
+      for (const c of saved.components) {
+        const type = c.type as unknown as TypeShape;
+        next[c.id] = fillNodeValue(
+          {
+            type_id: String((type as { type_id?: string }).type_id ?? ""),
+            comp_id: c.id,
+            name: c.name,
+            last: false,
+            next: null,
+            comp: {},
+            component_types: [{ ...type, name: type.name ?? type.base ?? "Value" }],
+          },
+          c.value,
+        );
+      }
+      setNodes(next);
+      setDerived(saved.dynamicComponents);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ruleset_id, character_id, viewing]);
+
+  useEffect(() => {
+    if (!ruleset_id || !character_id || viewing) return;
     let cancelled = false;
     readCharacter(ruleset_id, character_id).then((loaded) => {
       if (cancelled || !loaded) return;
@@ -1669,7 +1708,7 @@ export default function CharacterCreation({
     return () => {
       cancelled = true;
     };
-  }, [ruleset_id, character_id]);
+  }, [ruleset_id, character_id, viewing]);
   const previewSeq = useRef(0);
   // the picture of the chosen class fills the hero block on the right (--class-art)
   const pageRef = useRef<HTMLDivElement>(null);
@@ -1737,7 +1776,7 @@ export default function CharacterCreation({
   }, [ruleset_id]);
 
   useEffect(() => {
-    if (!ruleset_id) return;
+    if (!ruleset_id || viewing) return;
     let cancelled = false;
     (async () => {
       try {
@@ -1767,7 +1806,7 @@ export default function CharacterCreation({
     return () => {
       cancelled = true;
     };
-  }, [ruleset_id]);
+  }, [ruleset_id, viewing]);
 
   // The blocks come from the sheet config, and each one lists every component
   // it can hold (via node.comp_id)
@@ -1841,6 +1880,7 @@ export default function CharacterCreation({
     [dashboard.blocks],
   );
   useEffect(() => {
+    if (viewing) return;
     const free = dashboard.blocks.flatMap((b) => (b.free ? [b.free] : []));
     if (free.length === 0) return;
     setNodes((prev) => {
@@ -1882,7 +1922,7 @@ export default function CharacterCreation({
       }
       return next;
     });
-  }, [dashboard.blocks]);
+  }, [dashboard.blocks, viewing]);
 
   // The free steps required to forge, with the name of their block.
   const requiredFree = useMemo(
@@ -2148,7 +2188,7 @@ export default function CharacterCreation({
         [...currentPath, ...sent.ids],
         sent.nodes,
       );
-      router.push(`/characters/${res.id}`);
+      router.push(`/ruleset/${ruleset_id}/character/${res.id}`);
     } catch (e) {
       console.error(e);
       if (e instanceof SubmitError && Object.keys(e.fields).length > 0) {
@@ -2326,6 +2366,7 @@ export default function CharacterCreation({
                 <HeroArtContext.Provider value={classArt}>
                 <HeroActionsContext.Provider
                   value={
+                    viewing ? null : (
                     <>
                       <span className={cx("sheet-forge-wrap", canForge && !advancing && "is-ready")}>
                         <button
@@ -2347,6 +2388,7 @@ export default function CharacterCreation({
                         {generating ? "Generating..." : "Generate"}
                       </button>
                     </>
+                    )
                   }
                 >
                 {renderDashboard(dashboard.grafloria, dashboard.blocks, (block) => (
@@ -2354,7 +2396,8 @@ export default function CharacterCreation({
                     block={blockById.get(block.id) ?? block}
                     nodes={nodes}
                     derived={derived}
-                    active={!canForge && block.id === activeBlockId}
+                    active={!viewing && !canForge && block.id === activeBlockId}
+                    readOnly={viewing}
                     errors={errorsByBlock[block.id] ?? []}
                     onOpen={() => {
                       setStepError(null);
@@ -2378,6 +2421,12 @@ export default function CharacterCreation({
                 }}
               />
               */}
+            </div>
+          )}
+
+          {viewError && (
+            <div className="sheet-errors" role="alert">
+              <p className="sheet-errors-title">{viewError}</p>
             </div>
           )}
 

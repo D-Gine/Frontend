@@ -100,3 +100,45 @@ export async function previewDerived(
   }
   return { error };
 }
+
+// A static component of the character with its value and its type.
+export type SavedComponent = {
+  id: string;
+  name: string;
+  value: unknown;
+  type: Record<string, unknown>;
+};
+
+export type SavedCharacter = {
+  name: string;
+  components: SavedComponent[];
+  dynamicComponents: Derived;
+};
+
+/** Reads a saved character with the type of each of its components (to show it as a sheet). */
+export async function readSavedCharacter(
+  ruleset_id: string,
+  character_id: string,
+): Promise<SavedCharacter | null> {
+  try {
+    const resp = await fetch(`/api/${ruleset_id}/character/${character_id}`, {
+      cache: "no-store",
+    });
+    if (!resp.ok) return null;
+    const body = await resp.json();
+    const raw = (body?.components?.static_components ?? {}) as Record<string, unknown>;
+    const components: SavedComponent[] = [];
+    for (const [id, entry] of Object.entries(raw)) {
+      const e = entry as { name?: string; value?: unknown; type?: Record<string, unknown> } | null;
+      if (!e || e.value === undefined || e.value === null || !e.type) continue;
+      components.push({ id, name: e.name ?? "", value: e.value, type: e.type });
+    }
+    return {
+      name: typeof body?.name === "string" ? body.name : "",
+      components,
+      dynamicComponents: (body?.components?.dynamic_components ?? {}) as Derived,
+    };
+  } catch {
+    return null;
+  }
+}
